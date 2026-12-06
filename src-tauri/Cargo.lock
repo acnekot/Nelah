@@ -2285,8 +2285,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "nekoboard"
-version = "0.1.7"
+name = "nelah"
+version = "0.1.8"
 dependencies = [
  "anyhow",
  "base64 0.22.1",

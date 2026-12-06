@@ -1,12 +1,12 @@
 [package]
-name = "nekoboard"
-version = "0.1.7"
-description = "NekoBoard — mihomo 桌面客户端"
+name = "nelah"
+version = "0.1.8"
+description = "Nelah — mihomo 桌面客户端"
 authors = ["acnekot"]
 edition = "2021"
 
 [lib]
-name = "nekoboard_lib"
+name = "nelah_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

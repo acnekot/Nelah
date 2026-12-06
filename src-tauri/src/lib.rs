@@ -1,4 +1,4 @@
-//! NekoBoard 桌面客户端：管理 mihomo 内核、配置文件、系统代理和托盘。
+//! Nelah 桌面客户端：管理 mihomo 内核、配置文件、系统代理和托盘。
 
 mod profile;
 mod runtime;
@@ -12,7 +12,7 @@ use serde::Serialize;
 use serde_json::Value as Json;
 use std::collections::VecDeque;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
@@ -881,6 +881,29 @@ fn spawn_auto_update(app: AppHandle) {
     });
 }
 
+
+/// 改名前叫 NekoBoard（数据在 com.acnekot.nekoboard）。第一次以 Nelah 启动时把配置、订阅和 OpenVPN 复制过来，旧目录原样保留。
+fn migrate_from_nekoboard(root: &Path) {
+    let Some(old) = root.parent().map(|p| p.join("com.acnekot.nekoboard")) else { return };
+    if root.join("settings.json").exists() || !old.join("settings.json").exists() {
+        return;
+    }
+    fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
+        fs::create_dir_all(to)?;
+        for e in fs::read_dir(from)? {
+            let e = e?;
+            let dst = to.join(e.file_name());
+            if e.file_type()?.is_dir() { copy_dir(&e.path(), &dst)? } else { fs::copy(e.path(), dst).map(|_| ())? }
+        }
+        Ok(())
+    }
+    let _ = fs::create_dir_all(root);
+    for f in ["settings.json", "profiles.json", "openvpn.json"] {
+        let _ = fs::copy(old.join(f), root.join(f));
+    }
+    let _ = copy_dir(&old.join("profiles"), &root.join("profiles"));
+}
+
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
@@ -889,6 +912,7 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--silent"])))
         .setup(|app| {
             let root = app.path().app_data_dir()?;
+            migrate_from_nekoboard(&root);
             let dirs = Dirs { profiles: root.join("profiles"), runtime: root.join("core"), root };
             fs::create_dir_all(&dirs.profiles)?;
             fs::create_dir_all(&dirs.runtime)?;
@@ -914,7 +938,7 @@ pub fn run() {
             let menu = build_tray_menu(&h)?;
             TrayIconBuilder::with_id("main")
                 .icon(app.default_window_icon().cloned().expect("window icon"))
-                .tooltip("NekoBoard")
+                .tooltip("Nelah")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, ev| on_tray_menu(app, ev.id().as_ref()))
@@ -978,7 +1002,7 @@ pub fn run() {
             vpn_delete
         ])
         .build(tauri::generate_context!())
-        .expect("启动 NekoBoard 失败");
+        .expect("启动 Nelah 失败");
 
     app.run(|h, ev| {
         if let RunEvent::Exit = ev {

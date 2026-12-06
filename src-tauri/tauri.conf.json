@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "NekoBoard",
-  "version": "0.1.7",
-  "identifier": "com.acnekot.nekoboard",
+  "productName": "Nelah",
+  "version": "0.1.8",
+  "identifier": "com.acnekot.nelah",
   "build": {
     "frontendDist": "../src"
   },
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "NekoBoard",
+        "title": "Nelah",
         "width": 1320,
         "height": 860,
         "minWidth": 900,

@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>NekoBoard 面板</title>
+<title>Nelah</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1024 1024'%3E%3Crect width='1024' height='1024' fill='%231A4BE0'/%3E%3Cpath fill='%23fff' d='M184 336V136l196 200h264l196-200v200 504H184z'/%3E%3Cg fill='%231A4BE0'%3E%3Crect x='304' y='508' width='320' height='72'/%3E%3Cpath d='M612 432l148 112-148 112z'/%3E%3Crect x='304' y='660' width='196' height='72'/%3E%3C/g%3E%3C/svg%3E">
 <!-- 字体：桌面版自带 Inter；网页版异步加载 Google Fonts，加载不到也不阻塞首屏 -->
 <style>@font-face{font-family:"NB Inter";font-style:normal;font-weight:100 900;font-display:swap;src:local("Inter Variable"),local("Inter"),url(fonts/inter-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}</style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap" media="print" onload="this.media='all'">
@@ -51,7 +52,7 @@ html[data-bg=wall] .page{background:var(--glass);backdrop-filter:blur(var(--blur
 <style>
 .shell{position:relative;z-index:1;display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
 .side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;background:var(--bar);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-right:1px solid var(--rule);z-index:6;overflow:auto;scrollbar-width:none}
-.brand{display:block;padding:24px 22px 18px;font:900 22px/1 var(--sans);letter-spacing:.04em;color:var(--ink);text-decoration:none;border-bottom:3px solid var(--strong);white-space:nowrap}.brand b{color:var(--pp);font-weight:900}
+.brand{display:flex;align-items:center;gap:12px;padding:22px 22px 18px;font:800 23px/1 var(--sans);letter-spacing:-.01em;color:var(--ink);text-decoration:none;border-bottom:3px solid var(--strong);white-space:nowrap}.brand svg{width:34px;height:34px;flex:none;display:block}.brand span{padding-top:1px}
 #nav{display:flex;flex-direction:column;padding:12px 0}
 #nav a{position:relative;display:flex;align-items:center;gap:14px;height:48px;padding:0 22px;color:var(--ink2);text-decoration:none;white-space:nowrap;transition:transform .35s var(--ease),background .2s,color .2s}
 #nav a svg{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:square}
@@ -79,7 +80,7 @@ html[data-bg=wall] .page{background:var(--glass);backdrop-filter:blur(var(--blur
 </style>
 <div class="shell">
 <aside class="side">
- <a class="brand" href="#overview">NEKO<b>BOARD</b></a>
+ <a class="brand" href="#overview" aria-label="Nelah 首页"><svg viewBox="0 0 1024 1024" aria-hidden="true"><rect width="1024" height="1024" fill="#1A4BE0"/><path fill="#fff" d="M184 336V136l196 200h264l196-200v200 504H184z"/><g fill="#1A4BE0"><rect x="304" y="508" width="320" height="72"/><path d="M612 432l148 112-148 112z"/><rect x="304" y="660" width="196" height="72"/></g></svg><span>Nelah</span></a>
  <nav id="nav" aria-label="主导航">
   <a href="#overview" data-p="overview"><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7M5 10v10h14V10"/></svg>首页</a>
   <a href="#proxies" data-p="proxies"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3.5 3.5 3.5 14.5 0 18M12 3c-3.5 3.5-3.5 14.5 0 18"/></svg>代理</a>
@@ -766,7 +767,7 @@ function renderProfiles(){
 async function renderClient(){
  if(!TAURI)return;let info={};try{info=await invoke('app_info')}catch(e){}
  const s=st.cs||{};$('#coreTag').className='tag '+(info.running?'ok':'bad');$('#coreTag').textContent=info.running?'内核运行中':'内核未运行';
- $('#clientVer').textContent=`NekoBoard ${info.app_version||''}${st.ver?' · mihomo '+st.ver:''} · 控制端口 ${String(info.controller||'').split(':').pop()}`;
+ $('#clientVer').textContent=`Nelah ${info.app_version||''}${st.ver?' · mihomo '+st.ver:''} · 控制端口 ${String(info.controller||'').split(':').pop()}`;
  const err=$('#coreErr');err.hidden=!info.error||info.running;err.textContent=info.error||'';
  if(document.activeElement!==$('#cPort'))$('#cPort').value=s.mixed_port||'';segSet('#cStack',s.tun_stack);
  $('#cAuto').checked=!!s.autostart;$('#cSilent').checked=!!s.silent_start;$('#cTray').checked=!!s.close_to_tray;
@@ -1140,7 +1141,7 @@ async function genYaml(){if(!subs.length){toast('先添加至少一个订阅链�
  let rt=st.rt||{};if(!st.demo)try{rt=await api('/configs')}catch(e){}
  const q=s=>JSON.stringify(String(s)),L=[],b=BE();let host='127.0.0.1',port='9090';try{const u=new URL(b.url);host=u.hostname;port=u.port||(u.protocol==='https:'?'443':'80')}catch(e){}
  const ctl=(/^(127\.|localhost$|\[?::1)/.test(host)?'127.0.0.1':'0.0.0.0')+':'+port;
- L.push('# 由 NekoBoard 生成 · '+new Date().toLocaleString('zh-CN',{hour12:false}),`mixed-port: ${rt['mixed-port']||7890}`);
+ L.push('# 由 Nelah 生成 · '+new Date().toLocaleString('zh-CN',{hour12:false}),`mixed-port: ${rt['mixed-port']||7890}`);
  if(rt.port)L.push(`port: ${rt.port}`);if(rt['socks-port'])L.push(`socks-port: ${rt['socks-port']}`);
  L.push(`allow-lan: ${!!rt['allow-lan']}`,`mode: ${(rt.mode||'rule').toLowerCase()}`,`log-level: ${rt['log-level']||'info'}`,`ipv6: ${!!rt.ipv6}`,`external-controller: ${q(ctl)}`);
  if(b.secret)L.push(`secret: ${q(b.secret)}`);if(sopt.ui)L.push(`external-ui: ${q(sopt.ui)}`);
@@ -1365,7 +1366,7 @@ const RENDER={proxies:renderProxies,logs:renderLogs,rules:()=>{renderRules();ren
 function route(){
 const jump=st.jump; const p=(location.hash||'#overview').slice(1),next=PAGES.includes(p)?p:'overview',prevI=PAGES.indexOf(st.page),nextI=PAGES.indexOf(next);
  R.style.setProperty('--dx',st.page&&prevI!==nextI?(nextI>prevI?'28px':'-28px'):'0px');st.page=next;
- $$('.page').forEach(s=>s.classList.toggle('on',s.id==='p-'+next));$$('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.p===next));$('#pgTitle').textContent=TITLES[next];$('#pgSub').textContent='';document.title=TITLES[next]+' · NekoBoard';
+ $$('.page').forEach(s=>s.classList.toggle('on',s.id==='p-'+next));$$('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.p===next));$('#pgTitle').textContent=TITLES[next];$('#pgSub').textContent='';document.title=TITLES[next]+' · Nelah';
  [...$('#p-'+next).children].forEach((el,i)=>{el.classList.remove('rise');void el.offsetWidth;el.style.animationDelay=Math.min(i,6)*70+'ms';el.classList.add('rise')});
  if(next!=='connections')closeDetail();syncSearch();(RENDER[next]||(()=>{}))();render();drawAll();
  scrollTo({top:0});

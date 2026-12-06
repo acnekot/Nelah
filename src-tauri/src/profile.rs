@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-pub const UA: &str = "clash.meta/v1.19.34 mihomo NekoBoard";
+pub const UA: &str = "clash.meta/v1.19.34 mihomo Nelah";
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct Usage {
