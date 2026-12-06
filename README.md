@@ -1,0 +1,54 @@
+# NekoBoard
+
+基于 mihomo 内核的 Windows 代理客户端，界面风格沿用 NEKOPLAY / BenchLab。
+
+## 功能
+
+- **自带内核**：打包 mihomo，启动、重启、热重载都由客户端管理；控制端口和密钥每次启动随机生成，只监听 127.0.0.1。
+- **配置文件**：添加订阅链接或导入本地 YAML；读取 `subscription-userinfo` 显示已用、总量和到期时间；按订阅给的 `profile-update-interval`（默认 12 小时）自动更新；直连下载失败时经本机代理再试一次。
+- **OpenVPN**：导入 `.ovpn` 文件，由内置 mihomo 的 `openvpn` 出站直接连接，不用另装 OpenVPN 客户端。支持证书登录、账号密码登录（或两者都要）、UDP / TCP、tls-auth / tls-crypt / tls-crypt-v2、AES-GCM / AES-CBC / CHACHA20-POLY1305。启用的配置会放进「OpenVPN」组并挂到第一个手动选择组里；和订阅节点重名时自动加序号。内核拒绝时自动回滚。
+- **系统代理**：一键开关 Windows 系统代理，可改绕过列表；退出客户端时自动恢复（只在系统代理仍指向本客户端时才关）。
+- **TUN 模式**：开关后自动补全 DNS 配置。需要以管理员身份运行客户端。
+- **托盘**：系统代理、TUN、代理模式、重启内核、退出；左键单击打开主界面；关闭窗口时默认缩到托盘。
+- **开机自启**：可选自启时只留在托盘。
+- **面板**：首页卡片（订阅、当前节点、网络设置、代理模式、流量统计）、代理组和测速、订阅流量汇总、节点按地区合并、多订阅合成一份配置、连接（详情、已关闭、断开）、规则和规则集、日志、DNS 查询。
+- **GEO 数据**：安装包自带 geoip / geosite / mmdb，首次启动不用去 GitHub 下载；之后走 jsDelivr 镜像更新。
+
+## 构建（GitHub Actions）
+
+1. 把这个目录推到一个 GitHub 仓库。
+2. 推送到 `main` 后，Actions 里的「构建 Windows 安装包」会自动运行：下载 mihomo（版本见 workflow 里的 `MIHOMO_VERSION`）和 GEO 数据，跑单元测试，打出 NSIS（`.exe`）和 MSI 两种安装包。
+3. 在这次运行的 Artifacts 里下载 `NekoBoard-windows-x64`。
+4. 推送 `v0.1.0` 这样的标签时，安装包会自动发到 Releases。
+
+## 本地开发（Windows）
+
+需要 Rust（stable）、Node.js 20+，Windows 10/11 自带 WebView2。
+
+```powershell
+npm install
+# 把 mihomo 放到 src-tauri/binaries/mihomo-x86_64-pc-windows-msvc.exe
+# （可选）把 geoip.dat、geosite.dat、country.mmdb、GeoLite2-ASN.mmdb 放到 src-tauri/resources/geo/
+npx tauri dev
+```
+
+## 文件位置
+
+数据目录：`%APPDATA%\com.acnekot.nekoboard\`
+
+| 路径 | 内容 |
+| --- | --- |
+| `settings.json` | 客户端设置 |
+| `profiles.json` / `profiles/*.yaml` | 配置文件列表和内容 |
+| `openvpn.json` | OpenVPN 配置（含证书、私钥和密码，请勿外传） |
+| `core/config.yaml` | 实际交给内核的配置（由配置文件 + 客户端设置生成，每次都会覆盖） |
+| `core/` | 内核工作目录（GEO 数据、provider 缓存、cache.db） |
+
+客户端会改写配置文件里的这些字段：`mixed-port`、`allow-lan`、`ipv6`、`log-level`、`mode`、`external-controller`、`secret`、`tun`；并去掉 `port`、`socks-port`、`redir-port`、`tproxy-port`、`external-ui`，统一走混合端口（默认 7897）。
+
+## 已知限制
+
+- TUN 需要管理员权限，暂时没有做后台服务模式。
+- OpenVPN 只支持 `dev tun`；证书必须内嵌在 `.ovpn` 里（不支持引用外部文件和 pkcs12）；`compress` 只支持 stub / lzo；服务器推送的路由不会改系统路由表，流量按规则走。
+- 只打包了 x64；内核用的是 `compatible` 版本，老 CPU 也能跑。
+- 订阅必须是 Clash / mihomo 格式；返回 V2Ray / Base64 节点列表时会提示换链接。
