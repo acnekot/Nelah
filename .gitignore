@@ -6,3 +6,4 @@ src-tauri/binaries/*
 src-tauri/resources/geo/*
 !src-tauri/resources/geo/.keep
 package-lock.json
+service/target/

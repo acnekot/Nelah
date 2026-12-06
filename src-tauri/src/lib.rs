@@ -4,10 +4,16 @@ mod profile;
 mod runtime;
 mod sysproxy;
 mod vpn;
+mod enhance;
+mod svc;
+mod extras;
+mod chain;
 
 use profile::{Profile, ProfileStore};
 use runtime::Settings;
 use vpn::{Vpn, VpnStore, VpnView};
+use chain::{Chain, ChainRt, ChainStore};
+use enhance::{Override, OverrideStore};
 use serde::Serialize;
 use serde_json::Value as Json;
 use std::collections::VecDeque;
@@ -40,6 +46,12 @@ impl Dirs {
     }
     fn vpns(&self) -> PathBuf {
         self.root.join("openvpn.json")
+    }
+    fn overrides(&self) -> PathBuf {
+        self.root.join("overrides.json")
+    }
+    fn chains(&self) -> PathBuf {
+        self.root.join("chains.json")
     }
     fn runtime_cfg(&self) -> PathBuf {
         self.runtime.join("config.yaml")
@@ -97,6 +109,8 @@ fn kill_stale_core(dirs: &Dirs) {
 #[derive(Default)]
 struct Core {
     child: Option<CommandChild>,
+    /// 内核由 nelah-service 托管
+    via_service: bool,
     generation: u64,
     running: bool,
     error: Option<String>,
@@ -107,11 +121,17 @@ pub struct AppState {
     dirs: Dirs,
     ctrl_port: u16,
     secret: String,
+    /// 本机 PAC 服务端口
+    pac_port: u16,
     settings: Mutex<Settings>,
     store: Mutex<ProfileStore>,
     vpns: Mutex<VpnStore>,
     /// 上次生成运行配置时 OpenVPN 的 (id, 内核里的名字) 和组名
     vpn_rt: Mutex<(Vec<(String, String)>, Option<String>)>,
+    overrides: Mutex<OverrideStore>,
+    chains: Mutex<ChainStore>,
+    /// 上次生成运行配置的结果：链式代理、覆写警告、可选的节点和组
+    last: Mutex<LastBuild>,
     core: Mutex<Core>,
     /// 本次运行里系统代理是不是由我们打开的（退出时要关掉）
     proxy_on: Mutex<bool>,
@@ -169,22 +189,63 @@ async fn check_inbound(app: &AppHandle) -> Result<(), String> {
 }
 
 /// 生成运行配置并写到内核目录。
+#[derive(Default, Clone, Serialize)]
+struct LastBuild {
+    chains: Vec<ChainRt>,
+    chain_group: Option<String>,
+    warns: Vec<String>,
+    /// 覆写之后、注入 OpenVPN 和链式代理之前的节点 (名字, 类型) 和代理组名
+    proxies: Vec<(String, String)>,
+    groups: Vec<String>,
+}
+
+/// 订阅原文 + 覆写。返回 (处理后的 YAML, 警告)
+fn enhanced_profile(st: &AppState) -> Result<(Option<String>, Vec<String>), String> {
+    let (text, pid, pname) = {
+        let store = st.store.lock().unwrap();
+        match store.current.as_ref().and_then(|id| store.get(id)) {
+            Some(p) => (Some(fs::read_to_string(profile::profile_path(&st.dirs.profiles, &p.id)).map_err(|e| format!("读取配置文件失败：{e}"))?), Some(p.id.clone()), p.name.clone()),
+            None => (None, None, String::new()),
+        }
+    };
+    let ovs = st.overrides.lock().unwrap().clone();
+    let list = ovs.active_for(pid.as_deref());
+    if list.is_empty() {
+        return Ok((text, vec![]));
+    }
+    let base = text.unwrap_or_else(|| runtime::EMPTY_PROFILE.to_string());
+    let (y, w) = enhance::apply_all(&base, &list, &pname)?;
+    Ok((Some(y), w))
+}
+
 fn write_runtime(app: &AppHandle) -> Result<PathBuf, String> {
     let st = state(app);
     let s = st.settings.lock().unwrap().clone();
-    let text = {
-        let store = st.store.lock().unwrap();
-        match store.current.as_ref().and_then(|id| store.get(id)) {
-            Some(p) => Some(fs::read_to_string(profile::profile_path(&st.dirs.profiles, &p.id)).map_err(|e| format!("读取配置文件失败：{e}"))?),
-            None => None,
-        }
-    };
+    let (text, warns) = enhanced_profile(&st)?;
     let (vpns, ids): (Vec<Json>, Vec<String>) = {
         let v = st.vpns.lock().unwrap();
         (v.runtime_proxies(), v.items.iter().filter(|x| x.enabled).map(|x| x.id.clone()).collect())
     };
-    let out = runtime::build(text.as_deref(), &s, st.ctrl_port, &st.secret, &vpns).map_err(es)?;
+    let chains = st.chains.lock().unwrap().items.clone();
+    // 给界面列可选的节点：覆写之后的节点和代理组
+    let parts: (Vec<(String, String)>, Vec<String>) = text
+        .as_deref()
+        .and_then(|t| serde_yaml::from_str::<serde_yaml::Value>(t).ok())
+        .map(|v| {
+            let px = v.get("proxies").and_then(|x| x.as_sequence()).map(|a| a.iter().filter_map(|p| Some((p.get("name")?.as_str()?.to_string(), p.get("type").and_then(|t| t.as_str()).unwrap_or("").to_string()))).collect()).unwrap_or_default();
+            let gs = v.get("proxy-groups").and_then(|x| x.as_sequence()).map(|a| a.iter().filter_map(|g| g.get("name")?.as_str().map(String::from)).collect()).unwrap_or_default();
+            (px, gs)
+        })
+        .unwrap_or_default();
+    let out = runtime::build(text.as_deref(), &s, st.ctrl_port, &st.secret, &runtime::Extras { vpns: &vpns, vpn_ids: &ids, chains: &chains }).map_err(es)?;
     *st.vpn_rt.lock().unwrap() = (ids.into_iter().zip(out.vpn_names).collect(), out.vpn_group);
+    for w in &warns {
+        push_log(app, format!("[覆写] {w}"));
+    }
+    for c in out.chains.iter().filter(|c| c.error.is_some()) {
+        push_log(app, format!("[链式代理] {}：{}", c.name, c.error.as_deref().unwrap_or("")));
+    }
+    *st.last.lock().unwrap() = LastBuild { chains: out.chains, chain_group: out.chain_group, warns, proxies: parts.0, groups: parts.1 };
     let path = st.dirs.runtime_cfg();
     profile::write_atomic(&path, out.yaml.as_bytes()).map_err(es)?;
     Ok(path)
@@ -238,12 +299,68 @@ fn stop_core(app: &AppHandle) {
     if let Some(ch) = c.child.take() {
         let _ = ch.kill();
     }
+    if c.via_service {
+        c.via_service = false;
+        let _ = svc::stop();
+    }
     let _ = fs::remove_file(st.dirs.pid_file());
+}
+
+/// 交给 nelah-service 启动内核；服务不可用时返回错误，由调用方退回普通方式
+async fn start_core_service(app: &AppHandle, cfg: &std::path::Path) -> Res<u64> {
+    let dir = state(app).dirs.runtime.to_string_lossy().to_string();
+    let cfgs = cfg.to_string_lossy().to_string();
+    tauri::async_runtime::spawn_blocking(move || svc::start(&dir, &cfgs)).await.map_err(es)??;
+    let st = state(app);
+    let gen = {
+        let mut c = st.core.lock().unwrap();
+        c.generation += 1;
+        c.via_service = true;
+        c.running = true;
+        c.error = None;
+        c.generation
+    };
+    // 服务里的内核退出时，界面要知道
+    let h = app.clone();
+    tauri::async_runtime::spawn(async move {
+        loop {
+            tokio::time::sleep(Duration::from_secs(3)).await;
+            if state(&h).core.lock().unwrap().generation != gen {
+                break;
+            }
+            let alive = tauri::async_runtime::spawn_blocking(|| svc::status().map(|s| s.running).unwrap_or(false)).await.unwrap_or(false);
+            if !alive {
+                let st = state(&h);
+                let mut c = st.core.lock().unwrap();
+                if c.generation == gen {
+                    c.running = false;
+                    c.via_service = false;
+                    let log = fs::read_to_string(st.dirs.runtime.join("service-core.log")).unwrap_or_default();
+                    let tail: Vec<&str> = log.lines().rev().take(3).collect();
+                    c.error = Some(format!("服务里的内核已退出{}", if tail.is_empty() { String::new() } else { format!("：{}", tail.into_iter().rev().collect::<Vec<_>>().join(" / ")) }));
+                    drop(c);
+                    let _ = h.emit("core-changed", ());
+                }
+                break;
+            }
+        }
+    });
+    Ok(gen)
 }
 
 async fn start_core(app: &AppHandle) -> Res<String> {
     stop_core(app);
     let cfg = write_runtime(app)?;
+    if state(app).settings.lock().unwrap().service_mode {
+        match start_core_service(app, &cfg).await {
+            Ok(gen) => return finish_start(app, gen).await,
+            Err(e) => {
+                let msg = format!("服务模式不可用，改用普通方式启动内核：{e}");
+                push_log(app, msg.clone());
+                let _ = app.emit("toast", msg);
+            }
+        }
+    }
     let st = state(app);
     let dir = st.dirs.runtime.to_string_lossy().to_string();
     let cmd = app
@@ -288,6 +405,10 @@ async fn start_core(app: &AppHandle) -> Res<String> {
             }
         }
     });
+    finish_start(app, gen).await
+}
+
+async fn finish_start(app: &AppHandle, gen: u64) -> Res<String> {
     match wait_ready(app, gen).await {
         Ok(v) => {
             if let Err(e) = check_inbound(app).await {
@@ -340,12 +461,82 @@ async fn reload_core(app: &AppHandle) -> Res<()> {
 
 /* ---------------- 系统代理 ---------------- */
 
+fn pac_url(st: &AppState) -> String {
+    format!("http://127.0.0.1:{}/pac", st.pac_port)
+}
+
 fn apply_sysproxy(app: &AppHandle, enable: bool) -> Res<()> {
     let st = state(app);
     let s = st.settings.lock().unwrap().clone();
-    sysproxy::set(enable, s.mixed_port, &s.proxy_bypass).map_err(es)?;
+    if s.pac_mode && enable {
+        sysproxy::set_pac(true, &pac_url(&st)).map_err(es)?;
+    } else {
+        // 关 PAC 只在 PAC 还是我们设的时候
+        if sysproxy::pac_is_ours(&pac_url(&st)) {
+            let _ = sysproxy::set_pac(false, "");
+        }
+        sysproxy::set(enable, s.mixed_port, &s.proxy_bypass).map_err(es)?;
+    }
     *st.proxy_on.lock().unwrap() = enable;
     Ok(())
+}
+
+/// 系统代理现在是不是还指向我们（普通代理或 PAC）
+fn proxy_is_ours(app: &AppHandle) -> bool {
+    let st = state(app);
+    let s = st.settings.lock().unwrap().clone();
+    if s.pac_mode {
+        sysproxy::pac_is_ours(&pac_url(&st))
+    } else {
+        sysproxy::is_ours(s.mixed_port)
+    }
+}
+
+/// 本机 PAC 服务：GET /pac 返回脚本，%mixed-port% 和 %proxy_host% 会被替换
+fn serve_pac(app: AppHandle, l: std::net::TcpListener) {
+    tauri::async_runtime::spawn(async move {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let _ = l.set_nonblocking(true);
+        let Ok(l) = tokio::net::TcpListener::from_std(l) else { return };
+        loop {
+            let Ok((mut sock, _)) = l.accept().await else { continue };
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                let mut buf = [0u8; 2048];
+                let n = sock.read(&mut buf).await.unwrap_or(0);
+                let req = String::from_utf8_lossy(&buf[..n]);
+                let ok = req.starts_with("GET /pac");
+                let s = state(&app).settings.lock().unwrap().clone();
+                let body = if ok { s.pac_script.replace("%mixed-port%", &s.mixed_port.to_string()).replace("%proxy_host%", "127.0.0.1") } else { String::new() };
+                let head = if ok { "200 OK" } else { "404 Not Found" };
+                let resp = format!("HTTP/1.1 {head}\r\nContent-Type: application/x-ns-proxy-autoconfig\r\nContent-Length: {}\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n{body}", body.len());
+                let _ = sock.write_all(resp.as_bytes()).await;
+            });
+        }
+    });
+}
+
+/// 系统代理守卫：开着系统代理时，定期检查是否被别的软件改掉，改掉就恢复
+fn spawn_guard(app: AppHandle) {
+    tauri::async_runtime::spawn(async move {
+        loop {
+            let (on, guard, every) = {
+                let st = state(&app);
+                let s = st.settings.lock().unwrap();
+                (s.system_proxy && *st.proxy_on.lock().unwrap(), s.proxy_guard, s.guard_interval)
+            };
+            tokio::time::sleep(Duration::from_secs(every.max(5) as u64)).await;
+            if on && guard && !proxy_is_ours(&app) {
+                match apply_sysproxy(&app, true) {
+                    Ok(()) => {
+                        push_log(&app, "[守卫] 系统代理被别的程序改掉了，已经恢复".into());
+                        let _ = app.emit("toast", "系统代理被别的程序改掉了，已经恢复");
+                    }
+                    Err(e) => push_log(&app, format!("[守卫] 恢复系统代理失败：{e}")),
+                }
+            }
+        }
+    });
 }
 
 fn cleanup(app: &AppHandle) {
@@ -353,7 +544,8 @@ fn cleanup(app: &AppHandle) {
     if on {
         let port = state(app).settings.lock().unwrap().mixed_port;
         // 只在系统代理仍指向我们时才关，避免误关用户别的代理
-        if sysproxy::is_ours(port) {
+        let _ = port;
+        if proxy_is_ours(app) {
             let _ = apply_sysproxy(app, false);
         }
     }
@@ -439,7 +631,16 @@ async fn patch_settings(app: &AppHandle, patch: Json) -> Res<Settings> {
             .send()
             .await;
     }
-    if old.system_proxy != new.system_proxy || (new.system_proxy && (old.mixed_port != new.mixed_port || old.proxy_bypass != new.proxy_bypass)) {
+    if old.hotkeys != new.hotkeys {
+        let errs = apply_hotkeys(app);
+        if !errs.is_empty() {
+            return Err(errs.join("；"));
+        }
+    }
+    if old.service_mode != new.service_mode {
+        start_core(app).await?;
+    }
+    if old.system_proxy != new.system_proxy || (new.system_proxy && (old.mixed_port != new.mixed_port || old.proxy_bypass != new.proxy_bypass || old.pac_mode != new.pac_mode)) {
         if let Err(e) = apply_sysproxy(app, new.system_proxy) {
             let st = state(app);
             st.settings.lock().unwrap().system_proxy = old.system_proxy;
@@ -476,6 +677,27 @@ fn on_tray_menu(app: &AppHandle, id: &str) {
             "restart" => start_core(&app).await.map(|_| ()),
             "sysproxy" => patch_settings(&app, serde_json::json!({ "system_proxy": !s.system_proxy })).await.map(|_| ()),
             "tun" => patch_settings(&app, serde_json::json!({ "tun": !s.tun })).await.map(|_| ()),
+            "mode_cycle" => {
+                let next = match s.mode.as_str() {
+                    "rule" => "global",
+                    "global" => "direct",
+                    _ => "rule",
+                };
+                let r = patch_settings(&app, serde_json::json!({ "mode": next })).await.map(|_| ());
+                if r.is_ok() {
+                    let _ = app.emit("toast", format!("已切到{}模式", match next { "global" => "全局", "direct" => "直连", _ => "规则" }));
+                }
+                r
+            }
+            "toggle_window" => {
+                match app.get_webview_window("main") {
+                    Some(w) if w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false) => {
+                        let _ = w.hide();
+                    }
+                    _ => show_main(&app),
+                }
+                Ok(())
+            }
             m if m.starts_with("mode_") => patch_settings(&app, serde_json::json!({ "mode": &m[5..] })).await.map(|_| ()),
             _ => Ok(()),
         };
@@ -486,6 +708,42 @@ fn on_tray_menu(app: &AppHandle, id: &str) {
     });
 }
 
+
+/* ---------------- 全局快捷键 ---------------- */
+
+/// 按设置重新注册全局快捷键，返回注册失败的说明
+fn apply_hotkeys(app: &AppHandle) -> Vec<String> {
+    use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
+    let gs = app.global_shortcut();
+    let _ = gs.unregister_all();
+    let keys = state(app).settings.lock().unwrap().hotkeys.clone();
+    let mut errs = vec![];
+    for (action, combo) in keys {
+        if combo.trim().is_empty() {
+            continue;
+        }
+        let label = extras::HOTKEY_ACTIONS.iter().find(|(a, _)| *a == action).map(|(_, l)| *l).unwrap_or("未知动作");
+        match combo.parse::<Shortcut>() {
+            Ok(sc) => {
+                if let Err(e) = gs.register(sc) {
+                    errs.push(format!("「{label}」的快捷键 {combo} 注册失败（可能被别的软件占用了）：{e}"));
+                }
+            }
+            Err(_) => errs.push(format!("「{label}」的快捷键 {combo} 格式不对")),
+        }
+    }
+    errs
+}
+
+fn on_hotkey(app: &AppHandle, sc: &tauri_plugin_global_shortcut::Shortcut) {
+    use tauri_plugin_global_shortcut::Shortcut;
+    let keys = state(app).settings.lock().unwrap().hotkeys.clone();
+    if let Some((action, _)) = keys.iter().find(|(_, c)| c.parse::<Shortcut>().map(|x| &x == sc).unwrap_or(false)) {
+        let id = if action == "show" { "toggle_window" } else { action.as_str() };
+        on_tray_menu(app, id);
+    }
+}
+
 /* ---------------- 前端命令 ---------------- */
 
 #[derive(Serialize)]
@@ -493,6 +751,8 @@ struct AppInfo {
     controller: String,
     secret: String,
     running: bool,
+    via_service: bool,
+    pac_url: String,
     error: Option<String>,
     app_version: String,
     platform: String,
@@ -507,6 +767,8 @@ fn app_info(app: AppHandle) -> AppInfo {
         controller: format!("http://127.0.0.1:{}", st.ctrl_port),
         secret: st.secret.clone(),
         running: c.running,
+        via_service: c.via_service,
+        pac_url: pac_url(&st),
         error: c.error.clone(),
         app_version: app.package_info().version.to_string(),
         platform: std::env::consts::OS.into(),
@@ -852,6 +1114,346 @@ async fn vpn_delete(app: AppHandle, id: String) -> Res<()> {
     vpn_commit(&app, prev).await
 }
 
+/* ---------------- 覆写 ---------------- */
+
+#[derive(Serialize)]
+struct OverrideList {
+    items: Vec<Override>,
+    warns: Vec<String>,
+}
+
+#[tauri::command]
+fn override_list(app: AppHandle) -> OverrideList {
+    let st = state(&app);
+    let items = st.overrides.lock().unwrap().items.clone();
+    let warns = st.last.lock().unwrap().warns.clone();
+    OverrideList { items, warns }
+}
+
+async fn override_commit(app: &AppHandle, prev: OverrideStore) -> Res<Vec<String>> {
+    let path = state(app).dirs.overrides();
+    state(app).overrides.lock().unwrap().save(&path).map_err(es)?;
+    if let Err(e) = reload_core(app).await {
+        *state(app).overrides.lock().unwrap() = prev;
+        state(app).overrides.lock().unwrap().save(&path).map_err(es)?;
+        let _ = reload_core(app).await;
+        return Err(format!("内核没有接受覆写后的配置，已撤销：{e}"));
+    }
+    Ok(state(app).last.lock().unwrap().warns.clone())
+}
+
+#[tauri::command]
+async fn override_save(app: AppHandle, item: Override) -> Res<(Override, Vec<String>)> {
+    let mut item = item;
+    if !["merge", "script"].contains(&item.kind.as_str()) {
+        return Err("类型只能是 merge 或 script".into());
+    }
+    if item.kind == "merge" {
+        serde_yaml::from_str::<serde_yaml::Value>(&item.content).map_err(|e| format!("YAML 格式错误：{e}"))?;
+    }
+    item.name = item.name.trim().chars().take(60).collect();
+    if item.name.is_empty() {
+        item.name = if item.visual { "可视化编辑".into() } else { "未命名覆写".into() };
+    }
+    item.updated = profile::now();
+    let prev = {
+        let st = state(&app);
+        let mut s = st.overrides.lock().unwrap();
+        let prev = s.clone();
+        if item.visual {
+            // 每个订阅只保留一份可视化编辑
+            if let Some(old) = s.items.iter().find(|o| o.visual && o.scope == item.scope) {
+                item.id = old.id.clone();
+            }
+        }
+        if item.id.is_empty() {
+            item.id = profile::new_id();
+            s.items.push(item.clone());
+        } else if let Some(o) = s.items.iter_mut().find(|o| o.id == item.id) {
+            *o = item.clone();
+        } else {
+            s.items.push(item.clone());
+        }
+        prev
+    };
+    let warns = override_commit(&app, prev).await?;
+    let mine = warns.into_iter().filter(|w| w.contains(&format!("「{}」", item.name))).collect();
+    Ok((item, mine))
+}
+
+#[tauri::command]
+async fn override_delete(app: AppHandle, id: String) -> Res<()> {
+    let prev = {
+        let st = state(&app);
+        let mut s = st.overrides.lock().unwrap();
+        let prev = s.clone();
+        s.items.retain(|o| o.id != id);
+        prev
+    };
+    override_commit(&app, prev).await.map(|_| ())
+}
+
+#[tauri::command]
+async fn override_move(app: AppHandle, id: String, up: bool) -> Res<()> {
+    let prev = {
+        let st = state(&app);
+        let mut s = st.overrides.lock().unwrap();
+        let prev = s.clone();
+        if let Some(i) = s.items.iter().position(|o| o.id == id) {
+            let j = if up { i.checked_sub(1) } else { Some(i + 1).filter(|j| *j < s.items.len()) };
+            if let Some(j) = j {
+                s.items.swap(i, j);
+            }
+        }
+        prev
+    };
+    override_commit(&app, prev).await.map(|_| ())
+}
+
+/// 当前生效的完整配置（密钥打码），给「查看运行配置」用
+#[tauri::command]
+fn runtime_preview(app: AppHandle) -> Res<String> {
+    let st = state(&app);
+    let t = fs::read_to_string(st.dirs.runtime_cfg()).map_err(es)?;
+    Ok(t.replace(&st.secret, "******"))
+}
+
+/// 订阅原文里的节点、代理组和规则，给可视化编辑用
+#[derive(Serialize)]
+struct ProfileParts {
+    proxies: Vec<Json>,
+    groups: Vec<Json>,
+    rules: Vec<String>,
+    edit: Option<Override>,
+}
+
+#[tauri::command]
+fn profile_parts(app: AppHandle, id: String) -> Res<ProfileParts> {
+    let st = state(&app);
+    let text = fs::read_to_string(profile::profile_path(&st.dirs.profiles, &id)).map_err(es)?;
+    let v: serde_yaml::Value = serde_yaml::from_str(text.trim_start_matches('\u{feff}')).map_err(es)?;
+    let conv = |key: &str| -> Vec<Json> { v.get(key).and_then(|x| x.as_sequence()).map(|a| a.iter().filter_map(|x| serde_json::to_value(x).ok()).collect()).unwrap_or_default() };
+    let rules = v.get("rules").and_then(|x| x.as_sequence()).map(|a| a.iter().filter_map(|r| r.as_str().map(String::from)).collect()).unwrap_or_default();
+    let edit = st.overrides.lock().unwrap().items.iter().find(|o| o.visual && o.scope == id).cloned();
+    Ok(ProfileParts { proxies: conv("proxies"), groups: conv("proxy-groups"), rules, edit })
+}
+
+/* ---------------- 链式代理 ---------------- */
+
+#[derive(Serialize)]
+struct ChainList {
+    items: Vec<Chain>,
+    rt: Vec<ChainRt>,
+    group: Option<String>,
+    proxies: Vec<(String, String)>,
+    groups: Vec<String>,
+    vpns: Vec<(String, String)>,
+}
+
+#[tauri::command]
+fn chain_list(app: AppHandle) -> ChainList {
+    let st = state(&app);
+    let last = st.last.lock().unwrap().clone();
+    let vpns = st.vpns.lock().unwrap().items.iter().filter(|v| v.enabled).map(|v| (v.id.clone(), v.name.clone())).collect();
+    let items = st.chains.lock().unwrap().items.clone();
+    ChainList { items, rt: last.chains, group: last.chain_group, proxies: last.proxies, groups: last.groups, vpns }
+}
+
+async fn chain_commit(app: &AppHandle, prev: ChainStore) -> Res<()> {
+    let path = state(app).dirs.chains();
+    state(app).chains.lock().unwrap().save(&path).map_err(es)?;
+    if let Err(e) = reload_core(app).await {
+        *state(app).chains.lock().unwrap() = prev;
+        state(app).chains.lock().unwrap().save(&path).map_err(es)?;
+        let _ = reload_core(app).await;
+        return Err(format!("内核没有接受这条链，已撤销：{e}"));
+    }
+    Ok(())
+}
+
+#[tauri::command]
+async fn chain_save(app: AppHandle, item: Chain) -> Res<Chain> {
+    let mut item = item;
+    item.name = item.name.trim().chars().take(40).collect();
+    if item.name.is_empty() {
+        return Err("给这条链起个名字".into());
+    }
+    if item.hops.len() < 2 {
+        return Err("链式代理至少要两跳".into());
+    }
+    let prev = {
+        let st = state(&app);
+        let mut s = st.chains.lock().unwrap();
+        let prev = s.clone();
+        if item.id.is_empty() {
+            item.id = profile::new_id();
+        }
+        match s.items.iter_mut().find(|c| c.id == item.id) {
+            Some(c) => *c = item.clone(),
+            None => s.items.push(item.clone()),
+        }
+        prev
+    };
+    chain_commit(&app, prev).await?;
+    if let Some(e) = state(&app).last.lock().unwrap().chains.iter().find(|c| c.id == item.id).and_then(|c| c.error.clone()) {
+        return Err(format!("已保存，但这条链现在用不了：{e}"));
+    }
+    Ok(item)
+}
+
+#[tauri::command]
+async fn chain_delete(app: AppHandle, id: String) -> Res<()> {
+    let prev = {
+        let st = state(&app);
+        let mut s = st.chains.lock().unwrap();
+        let prev = s.clone();
+        s.items.retain(|c| c.id != id);
+        prev
+    };
+    chain_commit(&app, prev).await
+}
+
+/* ---------------- 服务模式 ---------------- */
+
+#[derive(Serialize)]
+struct ServiceInfo {
+    /// 服务能连上
+    installed: bool,
+    status: Option<svc::Status>,
+    /// 安装包里有服务程序（只在 Windows 上有）
+    available: bool,
+    error: Option<String>,
+}
+
+#[tauri::command]
+async fn service_status() -> ServiceInfo {
+    let r = tauri::async_runtime::spawn_blocking(svc::status).await.unwrap_or_else(|e| Err(e.to_string()));
+    let available = svc::exe().exists();
+    match r {
+        Ok(s) => ServiceInfo { installed: true, status: Some(s), available, error: None },
+        Err(e) => ServiceInfo { installed: false, status: None, available, error: Some(e) },
+    }
+}
+
+#[tauri::command]
+async fn service_install(app: AppHandle) -> Res<ServiceInfo> {
+    tauri::async_runtime::spawn_blocking(|| svc::elevated("install")).await.map_err(es)??;
+    for _ in 0..30 {
+        if svc::status().is_ok() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(300)).await;
+    }
+    let info = service_status().await;
+    if !info.installed {
+        return Err(format!("服务装好了但连不上：{}", info.error.unwrap_or_default()));
+    }
+    patch_settings(&app, serde_json::json!({ "service_mode": true })).await?;
+    Ok(service_status().await)
+}
+
+#[tauri::command]
+async fn service_uninstall(app: AppHandle) -> Res<()> {
+    let was = state(&app).core.lock().unwrap().via_service;
+    if was {
+        stop_core(&app);
+    }
+    let r = tauri::async_runtime::spawn_blocking(|| svc::elevated("uninstall")).await.map_err(es)?;
+    let _ = patch_settings(&app, serde_json::json!({ "service_mode": false })).await;
+    if !state(&app).core.lock().unwrap().running {
+        let _ = start_core(&app).await;
+    }
+    r
+}
+
+/* ---------------- WebDAV 备份 / 网站测试 / IP ---------------- */
+
+fn dav(app: &AppHandle) -> extras::Dav {
+    let s = state(app).settings.lock().unwrap().clone();
+    extras::Dav { url: s.webdav_url, user: s.webdav_user, pass: s.webdav_pass }
+}
+
+#[tauri::command]
+async fn webdav_backup(app: AppHandle) -> Res<String> {
+    let b = extras::make_backup(&state(&app).dirs.root, &app.package_info().version.to_string());
+    let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    let name = format!("nelah-{}-{}.json", fmt_ts(t), std::env::var("COMPUTERNAME").or_else(|_| std::env::var("HOSTNAME")).unwrap_or_else(|_| "pc".into()).chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').take(20).collect::<String>());
+    dav(&app).upload(&name, serde_json::to_string(&b).map_err(es)?).await?;
+    Ok(name)
+}
+
+/// UTC 时间 → yyyymmdd-hhmmss（不引入时间库）
+fn fmt_ts(t: u64) -> String {
+    let (d, s) = ((t / 86400) as i64, t % 86400);
+    let (y, m, dd) = {
+        let z = d + 719468;
+        let era = z.div_euclid(146097);
+        let doe = z - era * 146097;
+        let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+        let mp = (5 * doy + 2) / 153;
+        let dd = doy - (153 * mp + 2) / 5 + 1;
+        let m = if mp < 10 { mp + 3 } else { mp - 9 };
+        (yoe + era * 400 + if m <= 2 { 1 } else { 0 }, m, dd)
+    };
+    format!("{y:04}{m:02}{dd:02}-{:02}{:02}{:02}", s / 3600, s / 60 % 60, s % 60)
+}
+
+#[tauri::command]
+async fn webdav_list(app: AppHandle) -> Res<Vec<extras::DavFile>> {
+    dav(&app).list().await
+}
+
+#[tauri::command]
+async fn webdav_delete(app: AppHandle, name: String) -> Res<()> {
+    dav(&app).delete(&name).await
+}
+
+#[tauri::command]
+async fn webdav_restore(app: AppHandle, name: String) -> Res<usize> {
+    let text = dav(&app).download(&name).await?;
+    let b: extras::Backup = serde_json::from_str(&text).map_err(|_| "备份文件内容坏了".to_string())?;
+    let root = state(&app).dirs.root.clone();
+    let n = extras::restore_backup(&root, &b)?;
+    {
+        let st = state(&app);
+        let mut s = Settings::load(&st.dirs.settings());
+        s.sanitize();
+        *st.settings.lock().unwrap() = s;
+        *st.store.lock().unwrap() = ProfileStore::load(&st.dirs.store());
+        *st.overrides.lock().unwrap() = OverrideStore::load(&st.dirs.overrides());
+        *st.chains.lock().unwrap() = ChainStore::load(&st.dirs.chains());
+        *st.vpns.lock().unwrap() = VpnStore::load(&st.dirs.vpns());
+    }
+    let _ = apply_hotkeys(&app);
+    start_core(&app).await?;
+    let on = state(&app).settings.lock().unwrap().system_proxy;
+    let _ = apply_sysproxy(&app, on);
+    refresh_tray(&app);
+    let s = state(&app).settings.lock().unwrap().clone();
+    let _ = app.emit("settings-changed", &s);
+    Ok(n)
+}
+
+#[tauri::command]
+async fn site_test(app: AppHandle, url: String) -> extras::SiteResult {
+    let port = state(&app).settings.lock().unwrap().mixed_port;
+    extras::site_test(port, &url).await
+}
+
+#[tauri::command]
+async fn ip_info(app: AppHandle) -> Res<Json> {
+    let port = state(&app).settings.lock().unwrap().mixed_port;
+    let apis: Vec<String> = std::env::var("NELAH_IP_APIS").map(|v| v.split(',').map(String::from).collect()).unwrap_or_else(|_| extras::IP_APIS.iter().map(|s| s.to_string()).collect());
+    let refs: Vec<&str> = apis.iter().map(|s| s.as_str()).collect();
+    extras::ip_info(port, &refs).await
+}
+
+#[tauri::command]
+fn hotkey_actions() -> Vec<(String, String)> {
+    extras::HOTKEY_ACTIONS.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect()
+}
+
 #[tauri::command]
 fn open_data_dir(app: AppHandle) -> Res<()> {
     let dir = state(&app).dirs.root.clone();
@@ -909,6 +1511,15 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, sc, ev| {
+                    if ev.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                        on_hotkey(app, sc);
+                    }
+                })
+                .build(),
+        )
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--silent"])))
         .setup(|app| {
             let root = app.path().app_data_dir()?;
@@ -921,19 +1532,31 @@ pub fn run() {
             settings.sanitize();
             let store = ProfileStore::load(&dirs.store());
             let secret: String = (0..16).map(|_| format!("{:02x}", rand::random::<u8>())).collect();
+            // PAC 端口尽量固定，系统里记的 PAC 地址下次启动还能用
+            let pac = std::net::TcpListener::bind(("127.0.0.1", 33331)).or_else(|_| std::net::TcpListener::bind(("127.0.0.1", 0)))?;
+            let pac_port = pac.local_addr()?.port();
             app.manage(AppState {
                 ctrl_port: free_port(),
+                pac_port,
                 secret,
                 settings: Mutex::new(settings.clone()),
                 store: Mutex::new(store),
                 vpns: Mutex::new(VpnStore::load(&dirs.vpns())),
                 vpn_rt: Mutex::new((vec![], None)),
+                overrides: Mutex::new(OverrideStore::load(&dirs.overrides())),
+                chains: Mutex::new(ChainStore::load(&dirs.chains())),
+                last: Mutex::new(LastBuild::default()),
                 core: Mutex::new(Core::default()),
                 proxy_on: Mutex::new(false),
                 dirs,
             });
             let h = app.handle().clone();
             seed_geodata(&h);
+            serve_pac(h.clone(), pac);
+            for e in apply_hotkeys(&h) {
+                push_log(&h, format!("[快捷键] {e}"));
+            }
+            spawn_guard(h.clone());
 
             let menu = build_tray_menu(&h)?;
             TrayIconBuilder::with_id("main")
@@ -999,7 +1622,26 @@ pub fn run() {
             vpn_list,
             vpn_add,
             vpn_update,
-            vpn_delete
+            vpn_delete,
+            override_list,
+            override_save,
+            override_delete,
+            override_move,
+            runtime_preview,
+            profile_parts,
+            chain_list,
+            chain_save,
+            chain_delete,
+            service_status,
+            service_install,
+            service_uninstall,
+            webdav_backup,
+            webdav_list,
+            webdav_delete,
+            webdav_restore,
+            site_test,
+            ip_info,
+            hotkey_actions
         ])
         .build(tauri::generate_context!())
         .expect("启动 Nelah 失败");

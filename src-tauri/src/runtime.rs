@@ -23,6 +23,28 @@ pub struct Settings {
     pub close_to_tray: bool,
     pub autostart: bool,
     pub silent_start: bool,
+    /// 系统代理守卫：被别的软件改掉后自动改回来
+    pub proxy_guard: bool,
+    pub guard_interval: u32,
+    /// PAC 模式：系统代理用 PAC 脚本
+    pub pac_mode: bool,
+    pub pac_script: String,
+    /// 内核交给 nelah-service（系统服务）托管
+    pub service_mode: bool,
+    /// 全局快捷键：动作 → 组合键（如 "CommandOrControl+Alt+P"）
+    pub hotkeys: std::collections::BTreeMap<String, String>,
+    pub webdav_url: String,
+    pub webdav_user: String,
+    pub webdav_pass: String,
+    /// 网站测试列表 (名称, 网址)
+    pub test_sites: Vec<(String, String)>,
+}
+
+pub fn default_sites() -> Vec<(String, String)> {
+    [("Google", "https://www.google.com/generate_204"), ("YouTube", "https://www.youtube.com/generate_204"), ("GitHub", "https://github.com"), ("OpenAI", "https://chatgpt.com"), ("Claude", "https://claude.ai"), ("Telegram", "https://web.telegram.org"), ("Netflix", "https://www.netflix.com"), ("哔哩哔哩", "https://www.bilibili.com"), ("百度", "https://www.baidu.com")]
+        .into_iter()
+        .map(|(a, b)| (a.to_string(), b.to_string()))
+        .collect()
 }
 
 impl Default for Settings {
@@ -40,6 +62,16 @@ impl Default for Settings {
             close_to_tray: true,
             autostart: false,
             silent_start: true,
+            proxy_guard: false,
+            guard_interval: 30,
+            pac_mode: false,
+            pac_script: crate::sysproxy::DEFAULT_PAC.into(),
+            service_mode: false,
+            hotkeys: Default::default(),
+            webdav_url: String::new(),
+            webdav_user: String::new(),
+            webdav_pass: String::new(),
+            test_sites: default_sites(),
         }
     }
 }
@@ -65,6 +97,11 @@ impl Settings {
         if !["mixed", "gvisor", "system"].contains(&self.tun_stack.as_str()) {
             self.tun_stack = "mixed".into();
         }
+        self.guard_interval = self.guard_interval.clamp(5, 600);
+        if self.pac_script.trim().is_empty() {
+            self.pac_script = crate::sysproxy::DEFAULT_PAC.into();
+        }
+        self.test_sites.retain(|(n, u)| !n.trim().is_empty() && (u.starts_with("http://") || u.starts_with("https://")));
         if self.proxy_bypass.trim().is_empty() {
             self.proxy_bypass = DEFAULT_BYPASS.into();
         }
@@ -87,10 +124,21 @@ pub struct Built {
     pub yaml: String,
     pub vpn_names: Vec<String>,
     pub vpn_group: Option<String>,
+    pub chains: Vec<crate::chain::ChainRt>,
+    pub chain_group: Option<String>,
+}
+
+/// OpenVPN 和链式代理
+#[derive(Default)]
+pub struct Extras<'a> {
+    pub vpns: &'a [serde_json::Value],
+    pub vpn_ids: &'a [String],
+    pub chains: &'a [crate::chain::Chain],
 }
 
 /// 把配置文件和客户端设置合成内核实际使用的配置。
-pub fn build(profile_yaml: Option<&str>, s: &Settings, ctrl_port: u16, secret: &str, vpns: &[serde_json::Value]) -> Result<Built> {
+pub fn build(profile_yaml: Option<&str>, s: &Settings, ctrl_port: u16, secret: &str, ex: &Extras) -> Result<Built> {
+    let vpns = ex.vpns;
     let text = profile_yaml.unwrap_or(EMPTY_PROFILE).trim_start_matches('\u{feff}');
     let v: Value = serde_yaml::from_str(text).map_err(|e| anyhow!("配置不是合法的 YAML：{e}"))?;
     let mut root: Mapping = v.as_mapping().cloned().ok_or_else(|| anyhow!("配置内容不是键值格式"))?;
@@ -161,6 +209,8 @@ pub fn build(profile_yaml: Option<&str>, s: &Settings, ctrl_port: u16, secret: &
 
     // OpenVPN：加进节点列表，单独成一个「OpenVPN」组，并挂到第一个手动选择组里
     let (vpn_names, vpn_group) = if vpns.is_empty() { (vec![], None) } else { let (n, g) = inject_vpns(&mut root, vpns)?; (n, Some(g)) };
+    let vmap: Vec<(String, String)> = ex.vpn_ids.iter().cloned().zip(vpn_names.iter().cloned()).collect();
+    let (chains, chain_group) = crate::chain::inject(&mut root, ex.chains, &vmap);
 
     // 保证至少有一条兜底规则；只有 OpenVPN 没有订阅时默认全走 OpenVPN
     let has_rules = root.get(k("rules")).and_then(|v| v.as_sequence()).map(|s| !s.is_empty()).unwrap_or(false);
@@ -169,7 +219,18 @@ pub fn build(profile_yaml: Option<&str>, s: &Settings, ctrl_port: u16, secret: &
         root.insert(k("rules"), seq(&[&format!("MATCH,{to}")]));
     }
 
-    Ok(Built { yaml: serde_yaml::to_string(&Value::Mapping(root))?, vpn_names, vpn_group })
+    Ok(Built { yaml: serde_yaml::to_string(&Value::Mapping(root))?, vpn_names, vpn_group, chains, chain_group })
+}
+
+/// 主代理组：MATCH 规则指向的手动选择组；没有就用第一个手动选择组。OpenVPN 和链式代理挂在它下面。
+pub fn main_select(groups: &[Value], rules: Option<&Value>) -> Option<usize> {
+    let is_sel = |g: &Value| g.get("type").and_then(|t| t.as_str()) == Some("select");
+    let target = rules.and_then(|r| r.as_sequence()).and_then(|rs| {
+        rs.iter().rev().filter_map(|r| r.as_str()).find(|r| r.trim_start().to_ascii_uppercase().starts_with("MATCH,")).map(|r| r.splitn(2, ',').nth(1).unwrap_or("").trim().to_string())
+    });
+    target
+        .and_then(|t| groups.iter().position(|g| is_sel(g) && g.get("name").and_then(|n| n.as_str()) == Some(t.as_str())))
+        .or_else(|| groups.iter().position(is_sel))
 }
 
 fn names_of(root: &Mapping, key: &str) -> Vec<String> {
@@ -208,7 +269,7 @@ fn inject_vpns(root: &mut Mapping, vpns: &[serde_json::Value]) -> Result<(Vec<St
     g.insert(k("type"), k("select"));
     g.insert(k("proxies"), Value::Sequence(names.iter().map(|n| k(n)).chain([k("DIRECT")]).collect()));
     let mut groups = root.get(k("proxy-groups")).and_then(|v| v.as_sequence().cloned()).unwrap_or_default();
-    if let Some(first) = groups.iter_mut().find(|x| x.get("type").and_then(|t| t.as_str()) == Some("select")) {
+    if let Some(first) = main_select(&groups, root.get(k("rules"))).map(|i| &mut groups[i]) {
         if let Some(list) = first.get_mut("proxies").and_then(|l| l.as_sequence_mut()) {
             list.push(k(&group));
         } else if let Some(m) = first.as_mapping_mut() {
@@ -229,7 +290,7 @@ mod tests {
         let src = "port: 7890\nsocks-port: 7891\nexternal-controller: 0.0.0.0:9090\nsecret: old\nmode: global\nproxies:\n  - {name: a, type: ss, server: 1.1.1.1, port: 1, cipher: aes-128-gcm, password: x}\nrules:\n  - MATCH,a\n";
         let mut s = Settings::default();
         s.tun = true;
-        let out = build(Some(src), &s, 45678, "abc", &[]).unwrap().yaml;
+        let out = build(Some(src), &s, 45678, "abc", &Extras::default()).unwrap().yaml;
         let v: Value = serde_yaml::from_str(&out).unwrap();
         assert!(v.get("port").is_none());
         assert!(v.get("socks-port").is_none());
@@ -245,7 +306,7 @@ mod tests {
 
     #[test]
     fn empty_profile() {
-        let out = build(None, &Settings::default(), 1, "s", &[]).unwrap().yaml;
+        let out = build(None, &Settings::default(), 1, "s", &Extras::default()).unwrap().yaml;
         let v: Value = serde_yaml::from_str(&out).unwrap();
         assert_eq!(v["rules"][0].as_str(), Some("MATCH,DIRECT"));
         assert_eq!(v["tun"]["enable"].as_bool(), Some(false));
@@ -256,7 +317,7 @@ mod tests {
         let src = "proxies: []\ndns:\n  enable: false\n  enhanced-mode: redir-host\n  nameserver: [1.1.1.1]\n";
         let mut s = Settings::default();
         s.tun = true;
-        let v: Value = serde_yaml::from_str(&build(Some(src), &s, 1, "s", &[]).unwrap().yaml).unwrap();
+        let v: Value = serde_yaml::from_str(&build(Some(src), &s, 1, "s", &Extras::default()).unwrap().yaml).unwrap();
         assert_eq!(v["dns"]["enable"].as_bool(), Some(true));
         assert_eq!(v["dns"]["enhanced-mode"].as_str(), Some("redir-host"));
     }
@@ -264,7 +325,7 @@ mod tests {
     fn vpn_injection() {
         let src = "proxies:\n  - {name: 公司, type: ss, server: 1.1.1.1, port: 1, cipher: aes-128-gcm, password: x}\nproxy-groups:\n  - {name: 自动, type: url-test, proxies: [公司]}\n  - {name: 节点选择, type: select, proxies: [自动]}\n  - {name: OpenVPN, type: select, proxies: [DIRECT]}\nrules:\n  - MATCH,节点选择\n";
         let vpns = vec![serde_json::json!({"name":"公司","type":"openvpn","server":"v","port":1194,"ca":"c"}), serde_json::json!({"name":"家里","type":"openvpn","server":"w","port":1194,"ca":"c"})];
-        let v: Value = serde_yaml::from_str(&build(Some(src), &Settings::default(), 1, "s", &vpns).unwrap().yaml).unwrap();
+        let v: Value = serde_yaml::from_str(&build(Some(src), &Settings::default(), 1, "s", &Extras { vpns: &vpns, ..Default::default() }).unwrap().yaml).unwrap();
         let px = v["proxies"].as_sequence().unwrap();
         assert_eq!(px.len(), 3);
         assert_eq!(px[1]["name"].as_str(), Some("公司 (2)"));
@@ -276,7 +337,16 @@ mod tests {
         assert_eq!(gs[1]["proxies"][1].as_str(), Some("OpenVPN (2)"));
         assert_eq!(v["rules"][0].as_str(), Some("MATCH,节点选择"));
         // 没有订阅时全走 OpenVPN
-        let v: Value = serde_yaml::from_str(&build(None, &Settings::default(), 1, "s", &vpns[1..]).unwrap().yaml).unwrap();
+        let v: Value = serde_yaml::from_str(&build(None, &Settings::default(), 1, "s", &Extras { vpns: &vpns[1..], ..Default::default() }).unwrap().yaml).unwrap();
         assert_eq!(v["rules"][0].as_str(), Some("MATCH,OpenVPN"));
+    }
+    #[test]
+    fn main_group_follows_match() {
+        let gs: Vec<Value> = serde_yaml::from_str("- {name: 我的组, type: select, proxies: [A]}\n- {name: 自动, type: url-test, proxies: [A]}\n- {name: 节点选择, type: select, proxies: [A]}\n").unwrap();
+        let rules: Value = serde_yaml::from_str("- DOMAIN,a,DIRECT\n- MATCH,节点选择\n").unwrap();
+        assert_eq!(main_select(&gs, Some(&rules)), Some(2));
+        let rules: Value = serde_yaml::from_str("- MATCH,DIRECT\n").unwrap();
+        assert_eq!(main_select(&gs, Some(&rules)), Some(0));
+        assert_eq!(main_select(&gs, None), Some(0));
     }
 }

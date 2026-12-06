@@ -1,0 +1,18 @@
+[package]
+name = "nelah-service"
+version = "0.1.9"
+edition = "2021"
+description = "Nelah 内核服务：以系统权限托管 mihomo，开 TUN 不用管理员身份运行客户端"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rand = "0.8"
+
+[target.'cfg(windows)'.dependencies]
+windows-service = "0.7"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true

@@ -228,6 +228,10 @@ svg .nd{fill:var(--ink);cursor:pointer}svg .nd.p{fill:var(--pp)}svg .nd:hover{fi
   <div class="body flush"><div id="netList"></div></div></div>
  <div class="panel"><header><span class="pi"><svg viewBox="0 0 24 24"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></span><h2>代理模式</h2></header>
   <div class="body"><div class="seg big" id="modeSeg"><button data-m="rule">规则</button><button data-m="global">全局</button><button data-m="direct">直连</button></div><p class="desc" id="modeDesc"></p></div></div>
+<div class="panel"><header><span class="pi"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><h2>出口 IP</h2><span class="r"><button class="btn sm ghost" id="ipBtn" title="重新查询">刷新</button></span></header>
+  <div class="body" id="ipBody"><div class="muted">还没查询</div></div></div>
+ <div class="panel"><header><span class="pi"><svg viewBox="0 0 24 24"><path d="M13 3 5 13h6l-1 8 8-10h-6z"/></svg></span><h2>网站测试</h2><span class="r"><button class="btn sm" id="siteBtn">全部测试</button></span></header>
+  <div class="body"><div class="sites" id="siteBody"></div></div></div>
  <div class="panel span2"><header><span class="pi"><svg viewBox="0 0 24 24"><path d="M3 17l5-6 4 4 8-9M3 21h18"/></svg></span><h2>流量统计</h2><span class="muted" id="ovSub"></span></header>
   <div class="body"><div class="fig" id="flowBox" style="height:220px"><svg id="flow"></svg></div><div class="cap">最近 60 秒（主色为下载）· 本次累计 ↓ <span id="tDT">0</span>　↑ <span id="tUT">0</span></div>
    <div class="tiles"><div class="hi"><small>下载速度</small><b id="tDown">0</b></div><div><small>上传速度</small><b id="tUp">0</b></div><div><small>活跃连接</small><b id="tConn">0</b></div><div><small>内存使用</small><b id="tMem">0</b></div></div></div></div>
@@ -278,7 +282,11 @@ svg .nd{fill:var(--ink);cursor:pointer}svg .nd.p{fill:var(--pp)}svg .nd:hover{fi
   <div id="smOut" style="display:none;margin-top:16px"><textarea class="ta" id="smYaml" spellcheck="false"></textarea>
    <p class="note">下发用的是 <span class="m">PUT /configs</span> 的 payload 方式，只替换内核正在运行的配置，磁盘上的配置文件不变；内核重启后会回到原来的配置。想长期使用就把上面的 YAML 存成配置文件。下发前可以直接在框里改。</p></div>
  </div>
-<div class="sec" id="vpnSec"><header><h2 id="h2Vpn">四、OpenVPN</h2><span class="muted" id="vpnSum"></span><div class="r"><label class="btn sm pri" style="cursor:pointer" id="vpnImp"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>导入 .ovpn<input type="file" id="vpnFile" accept=".ovpn,.conf,.txt" multiple hidden></label></div></header>
+<div class="sec" id="chSec" hidden><header><h2 id="h2Ch">三、链式代理</h2><span class="muted" id="chSum"></span><div class="r"><button class="btn sm pri" id="chNew"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>新建链</button></div></header>
+  <div id="chBody"></div><p class="note">流量按顺序经过每一跳：本机 → 第 1 跳 → … → 出口 → 网站。第 1 跳可以是 OpenVPN、节点或代理组，后面的跳要是具体节点。启用的链放在代理页「链式代理」组里，并挂进「节点选择」；连接拓扑会把每一跳画出来。</p></div>
+ <div class="sec" id="ovSec" hidden><header><h2 id="h2Ov">四、覆写</h2><span class="muted" id="ovSum"></span><div class="r"><button class="btn sm" id="ovRt">查看运行配置</button><button class="btn sm" id="ovNewS"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Script</button><button class="btn sm pri" id="ovNewM"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Merge</button></div></header>
+  <div id="ovBody"></div><p class="note">覆写在订阅原文上再改一层，订阅更新后依然有效。顺序：订阅自己的覆写 → 全局覆写 → 客户端设置（端口、局域网、TUN 等）。某一条出错会被跳过，其余照常生效，错误写在日志里。每个订阅的「节点与规则」按钮是可视化编辑，存成那个订阅专属的一条 Merge。</p></div>
+ <div class="sec" id="vpnSec"><header><h2 id="h2Vpn">四、OpenVPN</h2><span class="muted" id="vpnSum"></span><div class="r"><label class="btn sm pri" style="cursor:pointer" id="vpnImp"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>导入 .ovpn<input type="file" id="vpnFile" accept=".ovpn,.conf,.txt" multiple hidden></label></div></header>
   <div id="vpnBody"></div>
   <div class="vdrop" id="vpnDrop" tabindex="0" role="button"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg><span><b>把 .ovpn 文件拖到这里</b>，或点击选择文件。证书要内嵌在文件里（&lt;ca&gt; &lt;cert&gt; &lt;key&gt;），只支持 tun 模式</span></div>
   <p class="note" id="vpnNote"></p></div>
@@ -360,8 +368,17 @@ kbd{font:12px var(--mono);border:1px solid var(--strong);padding:1px 7px}
    <label>TUN 协议栈</label><div><div class="seg" id="cStack"><button data-v="mixed">mixed</button><button data-v="gvisor">gvisor</button><button data-v="system">system</button></div></div>
    <label>启动</label><div style="display:flex;flex-direction:column;gap:10px"><label class="ck"><input type="checkbox" id="cAuto">开机自动启动</label><label class="ck"><input type="checkbox" id="cSilent">自启时只留在托盘，不弹出窗口</label><label class="ck"><input type="checkbox" id="cTray">关闭窗口时缩到托盘，不退出</label></div>
    <label for="cBypass">系统代理绕过</label><div><textarea class="ta" id="cBypass" style="min-height:80px" spellcheck="false"></textarea><div class="act" style="margin-top:8px"><button class="btn sm" id="cBypassSave">保存绕过列表</button><span class="muted" style="font-size:12px">用分号分隔，&lt;local&gt; 表示不含点的本地地址</span></div></div>
+   <label>系统代理方式</label><div><div class="seg" id="cPacSeg"><button data-v="0">普通代理</button><button data-v="1">PAC 脚本</button></div><div class="cap" id="cPacCap" style="margin:8px 0 0"></div><div id="cPacEd" hidden style="margin-top:10px"><textarea class="ta m" id="cPac" spellcheck="false" style="min-height:200px"></textarea><div class="act" style="margin-top:8px"><button class="btn sm" id="cPacSave">保存 PAC 脚本</button><button class="btn sm ghost" id="cPacReset">恢复默认</button><span class="muted">%mixed-port% 和 %proxy_host% 会换成实际端口和地址</span></div></div></div>
+   <label>系统代理守卫</label><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><label class="ck"><input type="checkbox" id="cGuard">被别的软件改掉后自动改回来</label><span class="muted">每</span><input class="in m" id="cGuardInt" type="number" min="5" max="600" style="width:80px"><span class="muted">秒检查一次</span></div>
+   <label>服务模式</label><div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="tag dim" id="svcTag">检查中</span><button class="btn sm" id="svcInst">安装服务</button><button class="btn sm dng-o" id="svcUn" hidden>卸载服务</button><label class="ck"><input type="checkbox" id="cSvc">用服务托管内核</label></div><div class="cap" style="margin:8px 0 0">装好服务后，内核以系统权限运行，开 TUN 不用再以管理员身份打开 Nelah。安装和卸载各需要确认一次管理员授权。</div></div>
   </div>
   <pre class="ta" id="coreLog" hidden style="min-height:0;max-height:320px;overflow:auto;white-space:pre-wrap;margin-top:16px"></pre></div>
+ <div class="sec" id="hkSec" hidden><header><h2>快捷键</h2><span class="muted">在任何程序里都能按</span></header>
+  <div class="hks" id="hkBody"></div><p class="note">点输入框后直接按组合键，按 Backspace 或 Delete 清空。至少要带一个 Ctrl / Alt / Shift / Win。</p></div>
+ <div class="sec" id="bkSec" hidden><header><h2>WebDAV 备份</h2><span class="muted" id="bkSum"></span><div class="r"><button class="btn sm" id="bkList">刷新列表</button><button class="btn sm pri" id="bkNow">立即备份</button></div></header>
+  <form class="form" id="bkForm" autocomplete="off"><label for="bkUrl">WebDAV 地址</label><input class="in m" id="bkUrl" placeholder="https://dav.jianguoyun.com/dav/"><label for="bkUser">账号</label><input class="in" id="bkUser" autocomplete="off"><label for="bkPass">密码</label><div style="display:flex;gap:10px;align-items:center"><input class="in" id="bkPass" type="password" autocomplete="new-password" placeholder="坚果云要用「应用密码」"><button class="btn sm" id="bkSave" type="submit">保存账号</button></div></form>
+  <div id="bkBody" style="margin-top:14px"></div><p class="note">备份包括设置、订阅、覆写、链式代理和 OpenVPN（含证书和密码），存在 WebDAV 的 nelah/ 目录下。恢复时会保留本机的 WebDAV 账号。</p></div
+>
  <div class="sec" id="beSec"><header><h2>一、后端</h2><span class="tag dim" id="cfgTag">未连接</span><div class="r"><button class="btn sm" id="fDemo">使用演示数据</button></div></header>
   <div class="tw"><table><thead><tr><th>备注</th><th>地址</th><th>密钥</th><th></th></tr></thead><tbody id="beBody"></tbody></table></div>
   <form class="addrow" id="beForm" style="grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1.4fr) auto"><input class="in" id="fLabel" placeholder="备注，如 家里路由器"><input class="in m" id="fBe" placeholder="http://127.0.0.1:9090" required><input class="in m" id="fSec" type="password" placeholder="secret，可空"><button class="btn" type="submit">添加并连接</button></form></div>
@@ -691,7 +708,7 @@ html[data-skin=light] #topo .fl{stroke:var(--ink);stroke-opacity:.35}
 #topo .tn{cursor:pointer;outline:none}#topo .tn.oth{cursor:default}
 #topo .tn rect{fill:var(--ink3);transition:opacity .15s}#topo .tn rect.hit{fill:transparent!important;stroke:none!important}
 #topo .tn text{paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
-#topo .t-src rect{fill:#14B8A6}#topo .t-proc rect{fill:#F59E0B}#topo .t-rule rect{fill:#A855F7}#topo .tn.pp2 rect{fill:var(--pp)}#topo .tn.pd rect{fill:var(--ok)}#topo .tn.pr rect{fill:var(--bad)}#topo .tn.oth rect{fill:var(--mute)}
+#topo .tn.hop rect{fill:#0EA5E9}#topo .t-src rect{fill:#14B8A6}#topo .t-proc rect{fill:#F59E0B}#topo .t-rule rect{fill:#A855F7}#topo .tn.pp2 rect{fill:var(--pp)}#topo .tn.pd rect{fill:var(--ok)}#topo .tn.pr rect{fill:var(--bad)}#topo .tn.oth rect{fill:var(--mute)}
 #topo .tn text{fill:var(--ink);font:600 13px var(--sans)}#topo .tn .tv{fill:var(--ink3);font:500 11.5px var(--sans);font-variant-numeric:tabular-nums}
 #topo .tn.oth text{fill:var(--ink3);font-weight:500}
 #topo .tn:hover rect.bar,#topo .tn:focus-visible rect.bar{stroke:var(--ink);stroke-width:2}
@@ -708,6 +725,64 @@ html[data-skin=light] #topo .fl{stroke:var(--ink);stroke-opacity:.35}
 #topoBox{contain:layout paint}#topo .fl{will-change:stroke-dashoffset}
 #topo.dim .fl,#topo.hold .fl{animation-play-state:paused}
 #logBox,#cLive .tw,#groups{contain:content}
+.swb{background:none;border:0;padding:4px;cursor:pointer;display:inline-flex}.swb:disabled{opacity:.5}
+</style>
+<div class="modal" id="ovModal" hidden role="dialog" aria-modal="true" aria-labelledby="ovmTitle"><div class="mbox">
+ <header><span class="lab" id="ovmLab">覆写</span><h3 id="ovmTitle"></h3></header>
+ <div class="mb"><div class="form" style="max-width:none"><label for="ovmName">名称</label><input class="in" id="ovmName" maxlength="60"><label for="ovmScope">作用于</label><select class="in" id="ovmScope"></select></div>
+  <div class="cap" id="ovmHelp" style="margin:12px 0 8px"></div><textarea class="ta m" id="ovmText" spellcheck="false" style="min-height:380px"></textarea></div>
+ <footer><button class="btn" id="ovmCancel">取消</button><button class="btn pri" id="ovmSave">保存并应用<b>→</b></button></footer>
+</div></div>
+<div class="modal" id="rtModal" hidden role="dialog" aria-modal="true" aria-labelledby="rtmTitle"><div class="mbox">
+ <header><span class="lab">只读</span><h3 id="rtmTitle">当前运行配置</h3></header>
+ <div class="mb"><p class="cap" style="margin-top:0">这是订阅、覆写、OpenVPN、链式代理和客户端设置合成后真正交给内核的配置，控制密钥已打码。</p><textarea class="ta m" id="rtmText" spellcheck="false" readonly style="min-height:460px"></textarea></div>
+ <footer><button class="btn" id="rtmCopy">复制</button><button class="btn pri" id="rtmClose">关闭</button></footer>
+</div></div>
+<div class="modal" id="chModal" hidden role="dialog" aria-modal="true" aria-labelledby="chmTitle"><div class="mbox" style="max-width:720px">
+ <header><span class="lab">链式代理</span><h3 id="chmTitle"></h3></header>
+ <div class="mb"><div class="form" style="max-width:none"><label for="chmName">名称</label><input class="in" id="chmName" maxlength="40" placeholder="比如：公司 VPN 中转"></div>
+  <div class="chflow" id="chmFlow"></div>
+  <ol class="hops" id="chmHops"></ol>
+  <div class="hopadd"><select class="in" id="chmPick" aria-label="选择要加入的一跳"></select><button class="btn" id="chmAdd" type="button">加一跳</button></div>
+  <p class="cap" id="chmHint"></p></div>
+ <footer><button class="btn" id="chmCancel">取消</button><button class="btn pri" id="chmSave">保存并启用<b>→</b></button></footer>
+</div></div>
+<div class="modal" id="veModal" hidden role="dialog" aria-modal="true" aria-labelledby="vemTitle"><div class="mbox" style="max-width:980px">
+ <header><span class="lab">可视化编辑</span><h3 id="vemTitle"></h3></header>
+ <div class="mb"><div class="seg" id="veTabs" role="tablist" style="margin-bottom:14px"><button data-v="rules" class="on">规则</button><button data-v="proxies">节点</button><button data-v="groups">代理组</button></div>
+  <div id="veRules"><div class="veadd"><select class="in" id="veRType"></select><input class="in" id="veRVal" placeholder="值，比如 example.com"><select class="in" id="veRPol"></select><select class="in" id="veRPos"><option value="prepend">放最前</option><option value="append">放最后（MATCH 之前不生效）</option></select><button class="btn pri" id="veRAdd" type="button">添加规则</button></div><div class="velist" id="veRList"></div></div>
+  <div id="veProxies" hidden><div class="veadd"><textarea class="ta m" id="vePIn" spellcheck="false" placeholder="贴分享链接，一行一个：ss:// trojan:// vless:// vmess:// hysteria2:// socks5:// http://；也可以贴一行 JSON 格式的 mihomo 节点" style="min-height:90px;flex:1"></textarea><button class="btn pri" id="vePAdd" type="button">添加节点</button></div><div class="velist" id="vePList"></div></div>
+  <div id="veGroups" hidden><div class="veadd"><input class="in" id="veGName" placeholder="组名"><select class="in" id="veGType"><option value="select">手动选择</option><option value="url-test">自动选最快</option><option value="fallback">故障转移</option><option value="load-balance">负载均衡</option></select><button class="btn pri" id="veGAdd" type="button">添加代理组</button></div><div class="vepick" id="veGMembers"></div><div class="velist" id="veGList"></div></div></div>
+ <footer><span class="cap" id="veSum" style="margin:0 auto 0 0"></span><button class="btn" id="veCancel">取消</button><button class="btn pri" id="veSave">保存并应用<b>→</b></button></footer>
+</div></div>
+<style id="ov-css">
+.ovrow,.chrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:16px;align-items:center;background:var(--tile);box-shadow:var(--sh2);padding:12px 16px;margin-bottom:8px}
+.ovrow.off,.chrow.off{opacity:.6}.ovrow b,.chrow b{font-size:15px}.ovrow .act,.chrow .act{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.ovk{font:700 11px/1 var(--sans);padding:5px 7px;letter-spacing:.04em}.ovk.merge{background:color-mix(in oklab,#3B82F6 16%,transparent);color:#3B82F6}.ovk.script{background:color-mix(in oklab,#F59E0B 18%,transparent);color:#D97706}.ovk.visual{background:color-mix(in oklab,#A855F7 16%,transparent);color:#A855F7}
+.hopline{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;font-size:13px}.hopline .h{padding:4px 8px;background:var(--ctl);box-shadow:inset 0 0 0 1px var(--rule);font-weight:600}.hopline .h.vpn{color:#14B8A6}.hopline .h.grp{color:var(--pp)}.hopline .ar{color:var(--ink3)}
+.chflow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:16px 0 10px;padding:14px;background:var(--tile);font-size:13px}.chflow .h{padding:6px 10px;background:var(--panel);box-shadow:var(--sh2);font-weight:600}.chflow .end{color:var(--ink3)}
+.hops{list-style:none;margin:0 0 12px;padding:0;counter-reset:h}.hops li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;background:var(--tile);margin-bottom:6px;counter-increment:h}
+.hops li::before{content:counter(h);font:700 13px var(--sans);color:var(--pp);text-align:center}.hops .act{display:flex;gap:4px}.hops .kind{font-size:12px;color:var(--ink3);margin-left:6px}
+.hopadd,.veadd{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-start;margin-bottom:12px}.hopadd select{flex:1;min-width:200px}
+.veadd .in{min-width:120px}#veRVal{flex:1;min-width:200px}
+.velist{max-height:44vh;overflow:auto;border-top:1px solid var(--rule2)}
+.velist .vi{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--rule2);font-size:13.5px}
+.velist .vi.del .t{text-decoration:line-through;color:var(--ink3)}.velist .vi .t{overflow-wrap:anywhere}.velist .hd{font:600 12px var(--sans);color:var(--ink3);padding:12px 4px 6px;letter-spacing:.04em}
+.velist .tg{font:700 10.5px/1 var(--sans);padding:3px 6px}.velist .tg.add{background:color-mix(in oklab,var(--ok) 16%,transparent);color:var(--ok)}.velist .tg.org{background:var(--ctl);color:var(--ink3)}.velist .tg.rm{background:color-mix(in oklab,var(--bad) 15%,transparent);color:var(--bad)}
+.vepick{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px;max-height:150px;overflow:auto}.vepick label{display:flex;gap:5px;align-items:center;font-size:12.5px;padding:4px 8px;background:var(--tile);cursor:pointer}
+</style>
+<style id="ext-css">
+.sites{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.site{display:flex;flex-direction:column;gap:6px;padding:10px 12px;background:var(--tile);box-shadow:var(--sh2);border:0;color:var(--ink);font:inherit;text-align:left;cursor:pointer;transition:background .15s}
+.site:hover{background:var(--tile-h)}.site b{font-size:13.5px}.site span{font:600 14px var(--sans);font-variant-numeric:tabular-nums;display:flex;align-items:center;gap:6px;min-height:18px}
+.site .bad{color:var(--bad)}.site .mut{color:var(--ink3);font-weight:500;font-size:12.5px}
+.ipbig{font:700 24px var(--sans);font-variant-numeric:tabular-nums;letter-spacing:.01em;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ipbig button{font-size:12px}.ipkv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;margin-top:12px;font-size:13.5px}.ipkv dt{color:var(--ink3)}.ipkv dd{margin:0;overflow-wrap:anywhere}
+.hks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 24px}
+.hk{display:grid;grid-template-columns:minmax(0,1fr) 220px;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--rule2)}
+.hk input{font-variant-numeric:tabular-nums;text-align:center;cursor:pointer}.hk input:focus{border-color:var(--pp);background:var(--pl)}
+.bkrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:10px 12px;background:var(--tile);margin-bottom:6px}
+@media(max-width:900px){.sites{grid-template-columns:repeat(2,minmax(0,1fr))}.hks{grid-template-columns:1fr}}
 </style>
 <div class="modal" id="pfModal" hidden role="dialog" aria-modal="true" aria-labelledby="pfmTitle"><div class="mbox">
  <header><span class="lab">编辑配置</span><h3 id="pfmTitle"></h3></header>
@@ -762,7 +837,7 @@ function renderProfiles(){
   return `<div class="pfrow${cur?' on':''}"><div style="min-width:0"><b>${esc(p.name)}</b> ${cur?'<span class="tag info">使用中</span>':''}${p.last_error?`<span class="tag bad" title="${esc(p.last_error)}">上次更新失败</span>`:''}
    <div class="cap" style="margin:4px 0 0">${p.kind==='remote'?esc(hostOf(p.url)):'本地文件'} · 更新于 ${ago(p.updated)}${p.kind==='remote'&&p.interval_hours?` · 每 ${p.interval_hours} 小时自动更新`:''}</div></div>
    <div>${pct!=null?`<div class="m" style="font-size:14px">${fmt(used)} / ${fmt(u.total)}${u.expire?` · ${fmtDate(u.expire).slice(0,10)} 到期`:''}</div><div class="bar3" style="margin:8px 0 0"><i style="width:${Math.min(100,pct)}%;background:var(--${pct>=100?'bad':pct>=80?'warn':'pp'})"></i></div>`:'<span class="muted" style="font-size:13px">订阅没有返回流量信息</span>'}</div>
-   <div class="act">${cur?'':`<button class="btn sm pri" data-pfuse="${esc(p.id)}">使用</button>`}${p.kind==='remote'?`<button class="btn sm" data-pfupd="${esc(p.id)}">更新</button>`:''}<button class="btn sm" data-pfedit="${esc(p.id)}">编辑</button><button class="btn sm dng-o" data-pfdel="${esc(p.id)}">删除</button></div></div>`}).join('')
+   <div class="act">${cur?'':`<button class="btn sm pri" data-pfuse="${esc(p.id)}">使用</button>`}${p.kind==='remote'?`<button class="btn sm" data-pfupd="${esc(p.id)}">更新</button>`:''}<button class="btn sm" data-pfvis="${esc(p.id)}" title="不用改 YAML，增删规则、节点和代理组">节点与规则</button><button class="btn sm" data-pfedit="${esc(p.id)}">编辑</button><button class="btn sm dng-o" data-pfdel="${esc(p.id)}">删除</button></div></div>`}).join('')
   ||'<div class="empty"><b>还没有配置文件。</b><span>在下面贴上机场给的 Clash 订阅链接，或者导入本地的 YAML 文件。</span></div>'}
 async function renderClient(){
  if(!TAURI)return;let info={};try{info=await invoke('app_info')}catch(e){}
@@ -771,7 +846,7 @@ async function renderClient(){
  const err=$('#coreErr');err.hidden=!info.error||info.running;err.textContent=info.error||'';
  if(document.activeElement!==$('#cPort'))$('#cPort').value=s.mixed_port||'';segSet('#cStack',s.tun_stack);
  $('#cAuto').checked=!!s.autostart;$('#cSilent').checked=!!s.silent_start;$('#cTray').checked=!!s.close_to_tray;
- if(document.activeElement!==$('#cBypass'))$('#cBypass').value=s.proxy_bypass||''}
+ if(document.activeElement!==$('#cBypass'))$('#cBypass').value=s.proxy_bypass||'';renderClientExt(info)}
 async function cpatch(patch,label){try{st.cs=await invoke('settings_patch',{patch});if(label)toast(label);return true}catch(e){toast(String(e));try{st.cs=await invoke('settings_get')}catch(x){}return false}finally{renderClient();renderNet();renderCore()}}
 let pfEditing=null;
 async function openEditor(id){const p=(st.pstore.items||[]).find(x=>x.id===id);if(!p)return;
@@ -782,7 +857,7 @@ function initTauri(){
  if(!TAURI)return;
  document.documentElement.classList.add('desktop');
  $('#pfSec').hidden=false;$('#clientSec').hidden=false;$('#beSec').hidden=true;$('#beSel').style.display='none';$('#fDemo').style.display='none';
- for(const [id,t] of [['#h2Sum','三、流量汇总'],['#h2Merge','四、节点合并'],['#h2Link','五、订阅链接合并']])$(id).textContent=t;
+ for(const [id,t] of [['#h2Sum','五、流量汇总'],['#h2Merge','六、节点合并'],['#h2Link','七、订阅链接合并']])$(id).textContent=t;
  $('#smPush').textContent='保存为配置并使用';
  $$('#coreActs [data-act=upgrade],#coreActs [data-act=upgradeui]').forEach(b=>b.hidden=true);
  const ev=TAURI.event;let rc;
@@ -797,6 +872,7 @@ function initTauri(){
   if(b.dataset.pfuse)busy(b,'切换中…',async()=>{await invoke('profile_select',{id:b.dataset.pfuse});toast('已切换配置');await loadProfiles();await refreshAll()}).catch(()=>{});
   else if(b.dataset.pfupd)busy(b,'更新中…',async()=>{const p=await invoke('profile_update',{id:b.dataset.pfupd});toast(p.name+' 已更新');await loadProfiles();await refreshAll()}).catch(()=>loadProfiles());
   else if(b.dataset.pfedit)openEditor(b.dataset.pfedit);
+  else if(b.dataset.pfvis)openVE(b.dataset.pfvis);
   else if(b.dataset.pfdel)arm(b,async()=>{try{await invoke('profile_delete',{id:b.dataset.pfdel});toast('已删除');await loadProfiles();await refreshAll()}catch(x){toast(String(x))}},'确认删除')});
  $('#pfmCancel').onclick=()=>{$('#pfModal').hidden=true;pfEditing=null};
  $('#pfmSave').onclick=()=>busy($('#pfmSave'),'保存中…',async()=>{await invoke('profile_save',{id:pfEditing,content:$('#pfmText').value,name:$('#pfmName').value,intervalHours:Math.max(0,+$('#pfmInt').value||0)});$('#pfModal').hidden=true;toast('已保存');await loadProfiles();await refreshAll()}).catch(()=>{});
@@ -911,7 +987,8 @@ function pushSpark(u,d){st.spark.push([u,d]);if(st.spark.length>60)st.spark.shif
 /* ---------- 当前出口 ---------- */
 const CN=['一','二','三','四','五','六','七','八','九','十','十一','十二','十三','十四','十五','十六','十七','十八','十九','二十'];
 function groupList(){const P=st.proxies,G=(P.GLOBAL&&P.GLOBAL.all)||Object.keys(P);return [...G.filter(n=>P[n]&&P[n].all),...(P.GLOBAL?['GLOBAL']:[])].filter((v,i,a)=>a.indexOf(v)===i)}
-const mainGroup=()=>groupList().map(g=>st.proxies[g]).find(g=>g&&/selector/i.test(g.type)&&g.name!=='GLOBAL');
+// 主代理组：MATCH 规则指向的手动选择组，没有就用第一个手动选择组（和客户端生成配置时的判断一致）
+const mainGroup=()=>{const m=(st.rules||[]).slice().reverse().find(r=>/^match$/i.test(r.type)),t=m&&st.proxies[m.proxy];if(t&&/selector/i.test(t.type)&&t.name!=='GLOBAL')return t;return groupList().map(g=>st.proxies[g]).find(g=>g&&/selector/i.test(g.type)&&g.name!=='GLOBAL')};
 function resolve(n){const seen=new Set();let x=n;while(st.proxies[x]&&st.proxies[x].all&&st.proxies[x].now&&!seen.has(x)){seen.add(x);x=st.proxies[x].now}return x}
 const hist=n=>(st.proxies[n]&&st.proxies[n].history)||[];
 const lastDelay=n=>{const h=hist(resolve(n));return h.length?h[h.length-1].delay:0};
@@ -1054,7 +1131,7 @@ function subRow(p,actions){const s=p.subscriptionInfo,used=(s.Upload||0)+(s.Down
   ${actions?(p.__pf?`<div class="act" style="margin-top:10px"><button class="btn sm" data-pfupd2="${esc(p.__pf)}">更新</button></div>`:`<div class="act" style="margin-top:10px"><button class="btn sm" data-pupd="${esc(p.name)}">更新</button><button class="btn sm" data-phc="${esc(p.name)}">健康检查</button></div>`):''}</div>
   <div><div class="u">${fmt(used)} <small>/ ${fmt(s.Total)}</small></div><div class="bar3" style="margin-top:12px"><i style="width:${Math.min(100,pct)}%;background:var(--${cls==='ok'?'pp':cls})"></i></div><div class="cap" style="margin:0">剩余 ${fmt(Math.max(0,s.Total-used))} · 上传 ${fmt(s.Upload||0)} · 下载 ${fmt(s.Download||0)}</div></div>
   <div style="text-align:right"><div class="m" style="font-size:22px;color:var(--${cls==='ok'?'ink':cls})">${pct.toFixed(2)}%</div><span class="tag ${cls}">${word}</span></div></div>`}
-function renderSubs(){renderVpn();
+function renderSubs(){renderVpn();renderChains();renderOv();
  const T=subTotals(),pct=T.total?T.used/T.total*100:0,prov=httpProv(),noInfo=prov.filter(p=>!(p.subscriptionInfo&&p.subscriptionInfo.Total)),nSub=prov.length+pfAsSub().length;
  $('#sbTitle').textContent=T.L.length?`${nSub} 个订阅，已用 ${fmt(T.used)} / ${fmt(T.total)}`+(T.over?`，${T.over} 个超额`:''):nSub?`${nSub} 个订阅`:'还没有订阅';
  $('#sbSum').textContent=T.soon?(days(T.soon.e)>0?`最近到期：${T.soon.n}，${days(T.soon.e)} 天后`:`${T.soon.n} 已到期`):'';
@@ -1187,11 +1264,20 @@ function renderStats(){$('#cTitle').textContent='流量统计';$('#cCount').text
 /* —— 连接拓扑 —— */
 st.topo={m:'speed',proc:true,hold:false,last:0};
 const TOPOC=[['src','来源设备'],['proc','进程'],['rule','规则'],['grp','代理组'],['out','出站']];
-function topoKey(c,k){const md=c.metadata||{},ch=c.chains||[];switch(k){case'src':return md.sourceIP||'本机';case'proc':return md.process||'未知进程';case'rule':return ruleKey(c);case'grp':return ch.length>1?ch[ch.length-1]:null;case'out':return ch[0]||'DIRECT'}}
+// 链式代理：出站是链时，把每一跳单独画一列（第 1 跳 … 出口）
+const chainOfConn=c=>{const n=(c.chains||[])[0];return n&&TAURI&&st.ch?chainRtByName(n):null};
+const topoLabel=k=>(TOPOC.find(x=>x[0]===k)||[,/^h(\d+)$/.test(k)?`第 ${k.slice(1)} 跳`:k])[1];
+function topoKey(c,k){const md=c.metadata||{},ch=c.chains||[];
+ if(k[0]==='h'&&/^h\d+$/.test(k)){const r=chainOfConn(c),i=+k.slice(1)-1;return r&&i<r.labels.length-1?r.labels[i]:null}
+ switch(k){case'src':return md.sourceIP||'本机';case'proc':return md.process||'未知进程';case'rule':return ruleKey(c);case'grp':return ch.length>1?ch[ch.length-1]:null;case'out':{const r=chainOfConn(c);return r?r.labels[r.labels.length-1]+'（出口）':ch[0]||'DIRECT'}}}
+// 链式代理的中间跳是内核自己发起的连接（Inner），拓扑里已经展开画了，不再单独算
+function innerHop(c){if((c.metadata||{}).type==='Inner')return true;const n=(c.chains||[])[0];return !!(n&&TAURI&&st.ch&&(st.ch.rt||[]).some(r=>!r.error&&r.hops.slice(0,-1).includes(n))&&(c.chains||[]).length===1)}
 function topoData(){
- const conns=st.conns||[],m=st.topo.m;let val=c=>m==='speed'?(c.downS||0)+(c.upS||0):m==='bytes'?(c.download||0)+(c.upload||0):1;
+ const conns=(st.conns||[]).filter(c=>!innerHop(c)),m=st.topo.m;let val=c=>m==='speed'?(c.downS||0)+(c.upS||0):m==='bytes'?(c.download||0)+(c.upload||0):1;
  let tot=conns.reduce((a,c)=>a+val(c),0),fell=false;if(!tot&&conns.length){val=()=>1;fell=m!=='count';tot=conns.length}
- const cols=TOPOC.filter(([k])=>k!=='proc'||st.topo.proc).map(([k])=>k),lim={src:6,proc:8,rule:8,grp:7,out:9};
+ const hops=Math.max(0,...conns.map(c=>{const r=chainOfConn(c);return r?r.labels.length-1:0}));
+ const cols=TOPOC.filter(([k])=>k!=='proc'||st.topo.proc).map(([k])=>k);cols.splice(cols.length-1,0,...Array.from({length:hops},(_,i)=>'h'+(i+1)));
+ const lim=new Proxy({src:6,proc:8,rule:8,grp:7,out:9},{get:(o,k)=>o[k]??6});
  const keepers=cols.map(k=>{const sm={};conns.forEach(c=>{const x=topoKey(c,k);if(x!=null)sm[x]=(sm[x]||0)+val(c)});const e=Object.entries(sm).sort((a,b)=>b[1]-a[1]),keep=new Set(e.slice(0,lim[k]).map(x=>x[0])),no=e.length-keep.size;return x=>x==null?null:keep.has(x)?x:`其他 ${no} 项`});
  const nodes=cols.map(()=>new Map()),links=new Map();
  conns.forEach((c,ci)=>{const v=val(c),sp=(c.downS||0)+(c.upS||0),pc=polCls((c.chains||[])[0]||'DIRECT');let prev=null;
@@ -1206,7 +1292,7 @@ function drawTopo(force){
  const box=$('#topoBox'),svg=$('#topo'),W=box.clientWidth;if(!W||(st.topo.hold&&!force))return;
  const d=topoData();st.topo.d=d;const vf=d.fell?TFMT.count:TFMT[st.topo.m];
  $('#topoInfo').textContent=d.n?`${d.n} 个活动连接${d.fell?' · 当前没有流量，按连接数画':''}`:'';
- {const hw=W-12,n=d.cols.length;$('#topoHd').innerHTML=d.cols.map((k,i)=>{const x=i*hw/(n-1);return `<span style="${i===n-1?`right:18px`:`left:${18+x}px`}">${TOPOC.find(t=>t[0]===k)[1]}</span>`}).join('')}
+ {const hw=W-12,n=d.cols.length;$('#topoHd').innerHTML=d.cols.map((k,i)=>{const x=i*hw/(n-1);return `<span style="${i===n-1?`right:18px`:`left:${18+x}px`}">${topoLabel(k)}</span>`}).join('')}
  if(!d.n){svg.style.height='220px';svg.setAttribute('viewBox',`0 0 ${W} 220`);svg.innerHTML=`<text class="tm" x="${W/2}" y="110" text-anchor="middle">现在没有活动连接。有连接时，这里会画出 来源 → 进程 → 规则 → 代理组 → 出站 的流向。</text>`;return}
  const nw=12,gap=16,maxN=Math.max(...d.nodes.map(c=>c.length)),H=Math.max(420,maxN*50+20),nc=d.cols.length,cw=(W-nw)/(nc-1);
  const maxCol=Math.max(...d.nodes.map(c=>c.reduce((a,n)=>a+n.v,0))),sc=(H-20-gap*(maxN-1))/maxCol;
@@ -1219,7 +1305,7 @@ function drawTopo(force){
   if(fast.has(l))fl.push({p:new Path2D(dd),v:34/(2.6-2*Math.sqrt(l.spd/maxSp))})});
  p+='</g><g class="nds">';
  d.nodes.forEach((col,ci)=>col.forEach((n,ni)=>{const last=ci===nc-1,first=ci===0,lx=last?n.x-8:n.x+nw+8,anc=last?'end':'start',room=Math.max(60,(last||first?cw*.8:cw*.62)),mxc=Math.floor(room/7.2),lab=n.k.length>mxc?n.k.slice(0,mxc-1)+'…':n.k;
-  const cls=n.type==='out'||n.type==='grp'?polCls(n.k):'';
+  const cls=n.type==='out'||n.type==='grp'?polCls(n.k):/^h\d+$/.test(n.type)?'hop':'';
   const lw=Math.min(room,lab.length*8.4+14),hx=last?n.x-lw:n.x,hy=Math.min(n.y,n.y+n.h/2-(n.h>=30?22:11)),hh=Math.max(n.h,n.h>=30?44:22);
   p+=`<g class="tn t-${n.type} ${cls}${n.other?' oth':''}" data-ni="${ci}:${ni}"${n.other?'':' tabindex="0" role="button"'}><rect class="hit" x="${hx}" y="${hy}" width="${lw+nw}" height="${hh}"/><rect class="bar" x="${n.x}" y="${n.y}" width="${nw}" height="${n.h}"/>`
    +`<text x="${lx}" y="${n.y+n.h/2}" dy="${n.h>=30?'-.25em':'.35em'}" text-anchor="${anc}"><tspan class="tl">${esc(lab)}</tspan></text>`
@@ -1242,7 +1328,7 @@ function topoNode(ni){const d=st.topo.d;if(!d||!ni)return null;const [c,i]=ni.sp
 function topoHL(ni){const svg=$('#topo'),n=topoNode(ni);if(!n){topoClear();return}st.topo.hl=ni;const ids=n.ids,d=st.topo.d,hit=s=>{for(const x of s)if(ids.has(x))return true;return false};
  svg.classList.add('dim');$$('#topo .lk').forEach(e=>e.classList.toggle('hi',hit(d.links[+e.dataset.li].ids)));
  $$('#topo .tn').forEach(e=>{const m=topoNode(e.dataset.ni);e.classList.toggle('hi',!!m&&hit(m.ids))});
- const vf=d.fell?TFMT.count:TFMT[st.topo.m],tip=$('#topoTip'),col=TOPOC.find(x=>x[0]===n.type)[1];
+ const vf=d.fell?TFMT.count:TFMT[st.topo.m],tip=$('#topoTip'),col=topoLabel(n.type);
  tip.innerHTML=`<small>${col}</small><b>${esc(n.k)}</b><div><span>${n.n} 个连接</span><span>↓ ${fmt(n.down)}/s</span><span>↑ ${fmt(n.up)}/s</span>${st.topo.m!=='speed'&&!d.fell?`<span>${vf(n.v)}</span>`:''}</div>${n.other?'':'<em>点击查看这些连接</em>'}`;
  tip.hidden=false;const bw=$('#topoBox').clientWidth,tx=Math.min(Math.max(8,n.x+(n.col===d.cols.length-1?-250:24)),bw-260);tip.style.left=tx+'px';tip.style.top=Math.max(8,n.y+n.h/2-40)+'px'}
 function topoClear(){st.topo.hl=null;$('#topo').classList.remove('dim');$$('#topo .hi').forEach(e=>e.classList.remove('hi'));$('#topoTip').hidden=true}
@@ -1597,6 +1683,250 @@ async function vpnFiles(files){for(const f of [...files]){
  const text=await f.text();let parsed;
  try{parsed=ovpnParse(text,f.name.replace(/\.(ovpn|conf|txt)$/i,''))}catch(e){toast(`${f.name}：${e.message}`,'err');continue}
  await vmOpen({mode:'add',parsed,file:f.name})}}
+/* —— 覆写 —— */
+st.ov={items:[],warns:[]};
+const swB=(on,attr,label)=>`<button class="swb" ${attr} role="switch" aria-checked="${on}" aria-label="${label}" title="${on?'点击停用':'点击启用'}"><span class="sw2${on?' on':''}"><i></i></span></button>`;
+async function loadOv(){if(!TAURI)return;try{st.ov=await invoke('override_list')}catch(e){}renderOv()}
+function scopeName(sc){if(sc==='global')return '全局';const p=((st.pstore||{}).items||[]).find(x=>x.id===sc);return p?`订阅「${p.name}」`:'已删除的订阅'}
+function renderOv(){const b=$('#ovBody');if(!b||!TAURI)return;const L=st.ov.items||[];$('#ovSum').textContent=L.length?`${L.length} 条，${L.filter(o=>o.enabled).length} 条启用`:'';
+ b.innerHTML=L.map((o,i)=>{const w=(st.ov.warns||[]).find(x=>x.includes(`「${o.name}」`));
+  return `<div class="ovrow${o.enabled?'':' off'}"><span class="ovk ${o.visual?'visual':o.kind}">${o.visual?'可视化':o.kind==='script'?'SCRIPT':'MERGE'}</span><div style="min-width:0"><b>${esc(o.name)}</b> ${w&&o.enabled?`<span class="tag bad" title="${esc(w)}">没有生效</span>`:''}<div class="cap" style="margin:3px 0 0">${esc(scopeName(o.scope))} · ${o.kind==='script'?'JavaScript':'YAML'} · ${o.content.split('\n').length} 行${o.updated?' · 改于 '+ago(o.updated):''}${w&&o.enabled?`<br><span style="color:var(--bad)">${esc(w.replace(/^覆写「.*?」没有生效：/,''))}</span>`:''}</div></div>
+  ${swB(o.enabled,`data-ovtog="${o.id}"`,(o.enabled?'停用 ':'启用 ')+o.name)}
+  <div class="act"><button class="btn sm" data-ovup="${o.id}" ${i?'':'disabled'} aria-label="上移" title="上移（先执行）">↑</button><button class="btn sm" data-ovdn="${o.id}" ${i<L.length-1?'':'disabled'} aria-label="下移" title="下移（后执行）">↓</button><button class="btn sm" data-ovedit="${o.id}">编辑</button><button class="btn sm dng-o" data-ovdel="${o.id}">删除</button></div></div>`}).join('')
+  ||'<div class="empty"><b>还没有覆写。</b><span>常见用法：加几条自己的分流规则、换 DNS、给所有订阅加同一个节点。点右上角新建 Merge（YAML）或 Script（JavaScript）。</span></div>'}
+const OV_TPL={merge:`# Merge：在订阅上叠加修改，订阅更新后依然有效
+
+# 加在规则最前面（最先匹配）
+prepend-rules:
+  - DOMAIN-SUFFIX,example.com,DIRECT
+
+# 加在规则最后面
+append-rules: []
+
+# 新增节点、代理组（和已有的同名时替换掉）
+append-proxies: []
+append-proxy-groups: []
+
+# 按名字删除节点 / 代理组，按原文删除规则
+delete-proxies: []
+delete-proxy-groups: []
+delete-rules: []
+
+# 其他字段会和订阅深合并，比如换 DNS：
+# dns:
+#   nameserver:
+#     - https://223.5.5.5/dns-query
+`,script:`// Script：main 收到整份配置（对象），改完后返回。最长运行 3 秒。
+// profileName 是当前订阅的名字。
+function main(config, profileName) {
+  config.rules = config.rules || [];
+  config.rules.unshift('DOMAIN-SUFFIX,example.com,DIRECT');
+  return config;
+}
+`};
+const OV_HELP={merge:'YAML。特殊键：prepend-/append-/delete- 加上 rules、proxies、proxy-groups；其余字段和订阅深合并（对象逐层合并，数组整个替换）。',script:'JavaScript（QuickJS）。必须有 function main(config, profileName)，返回改好的配置对象。不能联网、不能读文件，最长 3 秒。'};
+let ovEdit=null;
+function ovOpen(o){ovEdit=o;$('#ovmLab').textContent=o.id?'编辑覆写':o.kind==='script'?'新建 Script':'新建 Merge';$('#ovmTitle').textContent=o.name||'';
+ $('#ovmName').value=o.name||'';$('#ovmText').value=o.content;$('#ovmHelp').textContent=OV_HELP[o.kind];
+ $('#ovmScope').innerHTML=`<option value="global">全局（所有订阅）</option>`+((st.pstore||{}).items||[]).map(p=>`<option value="${esc(p.id)}">只对订阅「${esc(p.name)}」</option>`).join('');$('#ovmScope').value=o.scope||'global';
+ $('#ovmScope').disabled=!!o.visual;$('#ovModal').hidden=false;setTimeout(()=>$('#ovmName').focus(),30)}
+async function ovSave(){const o=ovEdit;if(!o)return;const item={...o,name:$('#ovmName').value.trim(),scope:$('#ovmScope').value,content:$('#ovmText').value,enabled:o.id?o.enabled:true};
+ await busy($('#ovmSave'),'正在应用…',async()=>{const [it,w]=await invoke('override_save',{item});$('#ovModal').hidden=true;ovEdit=null;await loadOv();await refreshAll();
+  w&&w.length?toast(w[0].replace(/^覆写「.*?」没有生效：/,`「${it.name}」没有生效：`),'err'):toast(`已应用「${it.name}」`,'ok')}).catch(()=>{})}
+async function ovAct(b){const d=b.dataset,id=d.ovtog||d.ovup||d.ovdn||d.ovedit||d.ovdel,o=(st.ov.items||[]).find(x=>x.id===id);if(!o)return;
+ if(d.ovedit){if(o.visual)return openVE(o.scope);return ovOpen({...o})}
+ const run=(label,fn,ok)=>busy(b,label,async()=>{await fn();await loadOv();await refreshAll();toast(ok,'ok')}).catch(()=>loadOv());
+ if(d.ovtog)run('…',()=>invoke('override_save',{item:{...o,enabled:!o.enabled}}),`「${o.name}」已${o.enabled?'停用':'启用'}`);
+ else if(d.ovup||d.ovdn)run('…',()=>invoke('override_move',{id,up:!!d.ovup}),'顺序已调整');
+ else if(d.ovdel)arm(b,()=>run('正在删除…',()=>invoke('override_delete',{id}),`已删除「${o.name}」`),'确认删除')}
+async function showRt(){try{$('#rtmText').value=await invoke('runtime_preview');$('#rtModal').hidden=false}catch(e){toast(String(e),'err')}}
+
+/* —— 可视化编辑 —— */
+const VE_RT=['DOMAIN-SUFFIX','DOMAIN','DOMAIN-KEYWORD','DOMAIN-REGEX','GEOSITE','IP-CIDR','IP-CIDR6','GEOIP','IP-ASN','SRC-IP-CIDR','DST-PORT','SRC-PORT','PROCESS-NAME','PROCESS-PATH','RULE-SET','NETWORK','MATCH'];
+const VE_KEYS=['prepend-rules','append-rules','delete-rules','append-proxies','delete-proxies','prepend-proxy-groups','delete-proxy-groups'];
+let ve=null;
+async function openVE(pid){const p=((st.pstore||{}).items||[]).find(x=>x.id===pid);let parts;try{parts=await invoke('profile_parts',{id:pid})}catch(e){toast('读取订阅失败：'+e,'err');return}
+ let e={};if(parts.edit){try{e=JSON.parse(parts.edit.content)}catch(x){toast('这份可视化编辑被手动改过，只能在「覆写」里用文本方式编辑','err');return}}
+ VE_KEYS.forEach(k=>e[k]=Array.isArray(e[k])?e[k]:[]);ve={pid,name:p?p.name:'',parts,e,tab:'rules',q:'',edit:parts.edit};
+ $('#vemTitle').textContent=ve.name;$('#veRType').innerHTML=VE_RT.map(t=>`<option>${t}</option>`).join('');veTab('rules');veRender();$('#veModal').hidden=false}
+function veGroupNames(){return [...ve.e['prepend-proxy-groups'].map(g=>g.name),...ve.parts.groups.map(g=>g.name).filter(n=>!ve.e['delete-proxy-groups'].includes(n))]}
+function veProxyNames(){return [...ve.e['append-proxies'].map(p=>p.name),...ve.parts.proxies.map(p=>p.name).filter(n=>!ve.e['delete-proxies'].includes(n))]}
+function veTab(t){ve.tab=t;segSet('#veTabs',t);$('#veRules').hidden=t!=='rules';$('#veProxies').hidden=t!=='proxies';$('#veGroups').hidden=t!=='groups'}
+function veRender(){const e=ve.e,P=ve.parts;
+ const pols=[...veGroupNames(),'DIRECT','REJECT','REJECT-DROP',...veProxyNames()];$('#veRPol').innerHTML=pols.map(n=>`<option>${esc(n)}</option>`).join('');
+ const row=(t,tag,attr,lab)=>`<div class="vi${tag==='rm'?' del':''}"><span class="tg ${tag}">${tag==='add'?'新增':tag==='rm'?'已删':'原有'}</span><span class="t">${t}</span><button class="btn sm${tag==='org'?' dng-o':''}" ${attr}>${lab}</button></div>`;
+ const del=e['delete-rules'],q=ve.q.toLowerCase();
+ $('#veRList').innerHTML=(e['prepend-rules'].length?'<div class="hd">新增 · 最先匹配</div>'+e['prepend-rules'].map((r,i)=>row(esc(r),'add',`data-vex="prepend-rules:${i}"`,'移除')).join(''):'')
+  +(e['append-rules'].length?'<div class="hd">新增 · 放在最后</div>'+e['append-rules'].map((r,i)=>row(esc(r),'add',`data-vex="append-rules:${i}"`,'移除')).join(''):'')
+  +`<div class="hd">订阅里的规则（${P.rules.length} 条${del.length?`，删掉 ${del.length} 条`:''}） <input class="in" id="veQ" placeholder="筛选" value="${esc(ve.q)}" style="height:28px;margin-left:8px;width:200px"></div>`
+  +P.rules.filter(r=>!q||r.toLowerCase().includes(q)).slice(0,500).map(r=>{const d=del.includes(r);return row(esc(r),d?'rm':'org',`data-vrd="${esc(r)}"`,d?'恢复':'删除')}).join('')
+  +(P.rules.length>500&&!q?'<div class="hd">只显示前 500 条，用筛选找其他规则</div>':'');
+ $('#vePList').innerHTML=(e['append-proxies'].length?'<div class="hd">新增节点</div>'+e['append-proxies'].map((p,i)=>row(`<b>${esc(p.name)}</b> <span class="lsrc">${esc(p.type)} · ${esc(p.server)}:${esc(p.port)}</span>`,'add',`data-vex="append-proxies:${i}"`,'移除')).join(''):'')
+  +`<div class="hd">订阅里的节点（${P.proxies.length} 个）</div>`+P.proxies.map(p=>{const d=e['delete-proxies'].includes(p.name);return row(`<b>${esc(p.name)}</b> <span class="lsrc">${esc(p.type)} · ${esc(p.server||'')}${p.port?':'+esc(p.port):''}</span>`,d?'rm':'org',`data-vpd="${esc(p.name)}"`,d?'恢复':'删除')}).join('')
+  +(P.proxies.length?'':'<div class="hd">这个订阅的节点来自 proxy-providers，没法在这里逐个删除</div>');
+ const mem=[...veProxyNames(),...veGroupNames(),'DIRECT'];const keep=new Set([...$$('#veGMembers input:checked')].map(x=>x.value));
+ $('#veGMembers').innerHTML=mem.map(n=>`<label><input type="checkbox" value="${esc(n)}"${keep.has(n)?' checked':''}>${esc(n)}</label>`).join('');
+ $('#veGList').innerHTML=(e['prepend-proxy-groups'].length?'<div class="hd">新增代理组（放在最前）</div>'+e['prepend-proxy-groups'].map((g,i)=>row(`<b>${esc(g.name)}</b> <span class="lsrc">${esc(g.type)} · ${g.proxies.length} 个成员</span>`,'add',`data-vex="prepend-proxy-groups:${i}"`,'移除')).join(''):'')
+  +`<div class="hd">订阅里的代理组（${P.groups.length} 个）</div>`+P.groups.map(g=>{const d=e['delete-proxy-groups'].includes(g.name);return row(`<b>${esc(g.name)}</b> <span class="lsrc">${esc(g.type)} · ${(g.proxies||[]).length} 个成员</span>`,d?'rm':'org',`data-vgd="${esc(g.name)}"`,d?'恢复':'删除')}).join('');
+ const n=VE_KEYS.reduce((a,k)=>a+e[k].length,0);$('#veSum').textContent=n?`共 ${n} 处改动`:'还没有改动'}
+const b64d=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return decodeURIComponent(escape(atob(s)))};
+function veParse(line){line=line.trim();if(!line)return null;
+ if(line[0]==='{'){const o=JSON.parse(line);if(!o.name||!o.type)throw new Error('JSON 节点要有 name 和 type');return o}
+ if(/^vmess:\/\//i.test(line)){const j=JSON.parse(b64d(line.slice(8)));const o={name:j.ps||j.add,type:'vmess',server:j.add,port:+j.port,uuid:j.id,alterId:+(j.aid||0),cipher:j.scy||'auto',udp:true};
+  if(j.tls==='tls'){o.tls=true;if(j.sni)o.servername=j.sni}if(j.net&&j.net!=='tcp'){o.network=j.net;if(j.net==='ws')o['ws-opts']={path:j.path||'/',headers:j.host?{Host:j.host}:undefined};if(j.net==='grpc')o['grpc-opts']={'grpc-service-name':j.path||''}}return o}
+ let u;try{u=new URL(line.replace(/^hy2:/i,'hysteria2:'))}catch(x){throw new Error(`看不懂这一行：${line.slice(0,30)}`)}const sch=u.protocol.slice(0,-1).toLowerCase(),q=Object.fromEntries(u.searchParams),name=decodeURIComponent(u.hash.slice(1))||u.hostname,host=u.hostname.replace(/^\[|\]$/g,''),port=+u.port;
+ const user=decodeURIComponent(u.username),pass=decodeURIComponent(u.password);
+ if(sch==='ss'){let m,pw;if(pass){m=user;pw=pass}else{const d=b64d(user);[m,pw]=[d.slice(0,d.indexOf(':')),d.slice(d.indexOf(':')+1)]}if(!host){const d=b64d(line.slice(5).split('#')[0]);const r=d.match(/^(.+?):(.+)@(.+):(\d+)$/);if(!r)throw new Error('ss 链接看不懂');return {name,type:'ss',server:r[3],port:+r[4],cipher:r[1],password:r[2],udp:true}}return {name,type:'ss',server:host,port,cipher:m,password:pw,udp:true}}
+ const tlsOpt=o=>{if(q.sni||q.peer)o.servername=o.sni=q.sni||q.peer;if(q.allowInsecure==='1'||q.insecure==='1')o['skip-cert-verify']=true;if(q.fp)o['client-fingerprint']=q.fp;if(q.alpn)o.alpn=q.alpn.split(',');return o};
+ const net=o=>{const t=q.type||'tcp';if(t!=='tcp'){o.network=t;if(t==='ws')o['ws-opts']={path:q.path||'/',...(q.host?{headers:{Host:q.host}}:{})};if(t==='grpc')o['grpc-opts']={'grpc-service-name':q.serviceName||''}}return o};
+ if(sch==='trojan'){const o=net(tlsOpt({name,type:'trojan',server:host,port,password:user,udp:true}));delete o.servername;return o}
+ if(sch==='vless'){const o=net({name,type:'vless',server:host,port,uuid:user,udp:true});if(q.flow)o.flow=q.flow;if(q.security==='tls'||q.security==='reality'){o.tls=true;tlsOpt(o);delete o.sni}if(q.security==='reality')o['reality-opts']={'public-key':q.pbk,'short-id':q.sid||''};return o}
+ if(sch==='hysteria2'){const o=tlsOpt({name,type:'hysteria2',server:host,port:port||443,password:pass?user+':'+pass:user,udp:true});delete o.servername;if(q.obfs){o.obfs=q.obfs;o['obfs-password']=q['obfs-password']}return o}
+ if(sch==='socks5'||sch==='socks'||sch==='http'||sch==='https'){const o={name,type:sch.startsWith('socks')?'socks5':'http',server:host,port:port||(sch==='https'?443:1080)};if(user){o.username=user;o.password=pass}if(sch==='https')o.tls=true;return o}
+ throw new Error(`不认识的链接类型 ${sch}://`)}
+function veAct(b){const d=b.dataset,e=ve.e;
+ if(d.vex){const [k,i]=d.vex.split(':');e[k].splice(+i,1)}
+ else if(d.vrd){const a=e['delete-rules'],i=a.indexOf(d.vrd);i<0?a.push(d.vrd):a.splice(i,1)}
+ else if(d.vpd){const a=e['delete-proxies'],i=a.indexOf(d.vpd);i<0?a.push(d.vpd):a.splice(i,1)}
+ else if(d.vgd){const a=e['delete-proxy-groups'],i=a.indexOf(d.vgd);i<0?a.push(d.vgd):a.splice(i,1)}
+ veRender()}
+function veAddRule(){const t=$('#veRType').value,v=$('#veRVal').value.trim(),p=$('#veRPol').value;if(t!=='MATCH'&&!v){toast('先填规则的值','err');$('#veRVal').focus();return}
+ if(/,/.test(v)&&!/^(DST-PORT|SRC-PORT)$/.test(t)){toast('值里不能有逗号','err');return}
+ const e=ve.e;const r=t==='MATCH'?`MATCH,${p}`:`${t},${v},${p}`+(/^(IP-CIDR|IP-CIDR6|GEOIP|IP-ASN)$/.test(t)?',no-resolve':'');e[$('#veRPos').value+'-rules'].push(r);$('#veRVal').value='';veRender();toast('已加入：'+r,'ok')}
+function veAddProxies(){const lines=$('#vePIn').value.split(/\n+/).filter(x=>x.trim());let n=0,bad=[];
+ for(const l of lines){try{const o=veParse(l);if(!o)continue;Object.keys(o).forEach(k=>o[k]===undefined&&delete o[k]);const names=veProxyNames();let nm=o.name,i=2;while(names.includes(nm))nm=`${o.name} ${i++}`;o.name=nm;ve.e['append-proxies'].push(o);n++}catch(x){bad.push(x.message)}}
+ if(n){$('#vePIn').value='';veRender()}toast(n?`加了 ${n} 个节点${bad.length?`，${bad.length} 行没认出来：${bad[0]}`:''}`:'没认出节点：'+(bad[0]||'内容是空的'),n?'ok':'err')}
+function veAddGroup(){const name=$('#veGName').value.trim(),type=$('#veGType').value,mem=[...$$('#veGMembers input:checked')].map(x=>x.value);
+ if(!name){toast('先填组名','err');return}if(veGroupNames().includes(name)||veProxyNames().includes(name)){toast('这个名字已经有了','err');return}if(!mem.length){toast('至少勾一个成员','err');return}
+ const g={name,type,proxies:mem};if(type!=='select'){g.url='https://www.gstatic.com/generate_204';g.interval=300}ve.e['prepend-proxy-groups'].push(g);$('#veGName').value='';$$('#veGMembers input').forEach(x=>x.checked=false);veRender();toast(`已加代理组「${name}」，记得在规则里用上它`,'ok')}
+async function veSave(){const o={};VE_KEYS.forEach(k=>{if(ve.e[k].length)o[k]=ve.e[k]});
+ const item={id:ve.edit?ve.edit.id:'',name:'可视化编辑 · '+ve.name,kind:'merge',scope:ve.pid,enabled:true,content:JSON.stringify(o,null,2),visual:true,updated:0};
+ await busy($('#veSave'),'正在应用…',async()=>{const [,w]=await invoke('override_save',{item});$('#veModal').hidden=true;await loadOv();await refreshAll();w&&w.length?toast(w[0],'err'):toast('改动已应用','ok')}).catch(()=>{})}
+
+/* —— 链式代理 —— */
+st.ch={items:[],rt:[],group:null,proxies:[],groups:[],vpns:[]};
+async function loadChains(){if(!TAURI)return;try{st.ch=await invoke('chain_list')}catch(e){}renderChains()}
+function hopLabel(h){if(h.kind==='vpn'){const v=st.ch.vpns.find(x=>x[0]===h.ref);return v?v[1]:'（OpenVPN 已停用）'}return h.ref}
+function chainRtByName(n){return (st.ch.rt||[]).find(r=>r.name===n&&!r.error)}
+function renderChains(){const b=$('#chBody');if(!b||!TAURI)return;const L=st.ch.items||[],g0=mainGroup();$('#chSum').textContent=L.length?`${L.length} 条`:'';
+ b.innerHTML=L.map(c=>{const rt=(st.ch.rt||[]).find(r=>r.id===c.id),ok=rt&&!rt.error&&c.enabled,P=ok&&st.proxies[rt.name],d=P?lastDelay(rt.name):0,cur=!!(P&&g0&&resolve(g0.name)===rt.name),testing=ok&&st.testing.has(rt.name);
+  const line=['本机',...c.hops.map(h=>`<span class="h ${h.kind==='vpn'?'vpn':h.kind==='group'?'grp':''}">${esc(hopLabel(h))}</span>`),'网站'].map((x,i,a)=>i===0||i===a.length-1?`<span class="ar">${x}</span>`:x).join('<span class="ar">→</span>');
+  return `<div class="chrow${c.enabled?'':' off'}${cur?' on':''}"><span class="vic" style="width:34px;height:34px">${CHICON}</span><div style="min-width:0"><b>${esc(c.name)}</b> ${cur?'<span class="tag info">使用中</span>':''}${rt&&rt.error&&c.enabled?`<span class="tag bad">用不了</span>`:''}<div class="hopline">${line}</div>${rt&&rt.error&&c.enabled?`<div class="cap" style="color:var(--bad);margin:4px 0 0">${esc(rt.error)}</div>`:''}</div>
+   <div class="vd ${latCls(d)}" style="min-width:80px;text-align:right">${testing?'<span class="spin"></span>':ok&&(d||tested(rt.name))?sig(d,tested(rt.name))+(d?d+' ms':'超时'):''}</div>
+   <div class="act">${ok&&!cur?`<button class="btn sm pri" data-chuse="${esc(c.id)}">使用</button>`:''}${ok?`<button class="btn sm" data-chtest="${esc(c.id)}">测速</button>`:''}${swB(c.enabled,`data-chtog="${esc(c.id)}"`,(c.enabled?'停用 ':'启用 ')+c.name)}<button class="btn sm" data-chedit="${esc(c.id)}">编辑</button><button class="btn sm dng-o" data-chdel="${esc(c.id)}">删除</button></div></div>`}).join('')
+  ||'<div class="empty"><b>还没有链式代理。</b><span>比如先连公司 OpenVPN，再经过一个订阅节点出去；或者两个节点串起来当中转。</span></div>'}
+const CHICON='<svg viewBox="0 0 24 24"><path d="M9 15l6-6M10 6l1-1a4 4 0 0 1 6 6l-1 1M14 18l-1 1a4 4 0 0 1-6-6l1-1"/></svg>';
+let chEdit=null;
+function chOpen(c){chEdit=JSON.parse(JSON.stringify(c));$('#chmTitle').textContent=c.id?c.name:'新建链';$('#chmName').value=c.name||'';chRender();$('#chModal').hidden=false;setTimeout(()=>$('#chmName').focus(),30)}
+function chRender(){const H=chEdit.hops,C=st.ch;
+ $('#chmFlow').innerHTML=['<span class="end">本机</span>',...H.map(h=>`<span class="h">${esc(hopLabel(h))}</span>`),'<span class="end">网站</span>'].join('<span class="end">→</span>');
+ $('#chmHops').innerHTML=H.map((h,i)=>`<li><span>${esc(hopLabel(h))}<span class="kind">${h.kind==='vpn'?'OpenVPN':h.kind==='group'?'代理组':'节点'}${i===H.length-1&&H.length>1?' · 出口':i===0?' · 入口':''}</span></span><span class="act"><button class="btn sm" data-hup="${i}" ${i?'':'disabled'} aria-label="上移">↑</button><button class="btn sm" data-hdn="${i}" ${i<H.length-1?'':'disabled'} aria-label="下移">↓</button><button class="btn sm dng-o" data-hrm="${i}" aria-label="移除">✕</button></span></li>`).join('');
+ const og=(lab,arr)=>arr.length?`<optgroup label="${lab}">${arr.join('')}</optgroup>`:'';
+ $('#chmPick').innerHTML=og('OpenVPN',C.vpns.map(v=>`<option value="vpn\u0001${esc(v[0])}">${esc(v[1])}</option>`))+og('节点',C.proxies.map(p=>`<option value="proxy\u0001${esc(p[0])}">${esc(p[0])}（${esc(p[1])}）</option>`))+og('代理组（只能当第 1 跳）',C.groups.map(g=>`<option value="group\u0001${esc(g)}">${esc(g)}</option>`));
+ const err=H.length<2?'至少要两跳。':H.findIndex((h,i)=>i>0&&h.kind==='group')>0?'代理组只能放在第 1 跳，后面的跳要是具体节点。':'';
+ $('#chmHint').textContent=err||`流量先到「${hopLabel(H[0])}」，最后从「${hopLabel(H[H.length-1])}」出去。延迟大约是各跳相加。`;$('#chmHint').style.color=err?'var(--bad)':'';$('#chmSave').disabled=!!err}
+async function chSave(){const name=$('#chmName').value.trim();if(!name){toast('给这条链起个名字','err');$('#chmName').focus();return}
+ await busy($('#chmSave'),'正在应用…',async()=>{await invoke('chain_save',{item:{id:chEdit.id||'',name,enabled:chEdit.id?chEdit.enabled:true,hops:chEdit.hops}});$('#chModal').hidden=true;await refreshAll();await loadChains();toast(`已保存「${name}」`,'ok')}).catch(async()=>{await loadChains()})}
+async function usePath(G,name,btn,label){const g0=mainGroup();await busy(btn,'正在切换…',async()=>{const put=async(g,n)=>{if(st.demo){st.proxies[g].now=n;return}await api('/proxies/'+encodeURIComponent(g),{method:'PUT',body:JSON.stringify({name:n})})};
+ if(G&&G!==name)await put(G,name);if(g0&&g0.name!==G&&g0.all.includes(G||name))await put(g0.name,G||name);else if(g0&&g0.all.includes(name))await put(g0.name,name);
+ if(!st.demo)await loadProxies();toast(`已切到${label}「${name}」`,'ok');renderChains();renderVpn();renderProxies()}).catch(()=>{})}
+function chAct(b){const d=b.dataset,id=d.chuse||d.chtest||d.chtog||d.chedit||d.chdel,c=(st.ch.items||[]).find(x=>x.id===id);if(!c)return;const rt=(st.ch.rt||[]).find(r=>r.id===id);
+ if(d.chuse)usePath(st.ch.group,rt.name,b,'链式代理');else if(d.chtest)testNames([rt.name],'',b);else if(d.chedit)chOpen(c);
+ else if(d.chtog)busy(b,'…',async()=>{await invoke('chain_save',{item:{...c,enabled:!c.enabled}});await refreshAll();await loadChains();toast(`「${c.name}」已${c.enabled?'停用':'启用'}`,'ok')}).catch(()=>loadChains());
+ else if(d.chdel)arm(b,()=>busy(b,'正在删除…',async()=>{await invoke('chain_delete',{id});await refreshAll();await loadChains();toast(`已删除「${c.name}」`,'ok')}).catch(()=>{}),'确认删除')}
+function initOvCh(){if(!TAURI)return;
+ $('#ovNewM').onclick=()=>ovOpen({id:'',name:'',kind:'merge',scope:'global',enabled:true,content:OV_TPL.merge,visual:false,updated:0});
+ $('#ovNewS').onclick=()=>ovOpen({id:'',name:'',kind:'script',scope:'global',enabled:true,content:OV_TPL.script,visual:false,updated:0});
+ $('#ovRt').onclick=showRt;$('#rtmClose').onclick=()=>$('#rtModal').hidden=true;$('#rtmCopy').onclick=()=>copy($('#rtmText').value,'运行配置');
+ $('#ovmCancel').onclick=()=>{$('#ovModal').hidden=true;ovEdit=null};$('#ovmSave').onclick=ovSave;
+ $('#ovmText').addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const t=e.target,a=t.selectionStart;t.setRangeText('  ',a,t.selectionEnd,'end')}if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();ovSave()}});
+ $('#ovBody').addEventListener('click',e=>{const b=e.target.closest('button');if(b)ovAct(b)});
+ segClick('#veTabs',v=>veTab(v));$('#veCancel').onclick=()=>{$('#veModal').hidden=true;ve=null};$('#veSave').onclick=veSave;
+ $('#veRAdd').onclick=veAddRule;$('#veRVal').onkeydown=e=>{if(e.key==='Enter')veAddRule()};$('#vePAdd').onclick=veAddProxies;$('#veGAdd').onclick=veAddGroup;
+ $('#veModal').addEventListener('click',e=>{const b=e.target.closest('button[data-vex],button[data-vrd],button[data-vpd],button[data-vgd]');if(b)veAct(b)});
+ $('#veModal').addEventListener('input',e=>{if(e.target.id==='veQ'){ve.q=e.target.value;const pos=e.target.selectionStart;veRender();const q=$('#veQ');q.focus();q.setSelectionRange(pos,pos)}});
+ $('#veRType').onchange=e=>{$('#veRVal').disabled=e.target.value==='MATCH';$('#veRVal').placeholder={'DOMAIN-SUFFIX':'example.com（含所有子域名）',DOMAIN:'www.example.com',GEOSITE:'youtube',GEOIP:'CN','IP-CIDR':'1.2.3.0/24','DST-PORT':'443','PROCESS-NAME':'chrome.exe','RULE-SET':'规则集名字'}[e.target.value]||'值'};
+ $('#chNew').onclick=()=>{if(!st.ch.proxies.length&&!st.ch.vpns.length){toast('当前配置里没有可用的节点，先导入订阅或 OpenVPN','err');return}chOpen({id:'',name:'',enabled:true,hops:[]})};
+ $('#chmCancel').onclick=()=>{$('#chModal').hidden=true;chEdit=null};$('#chmSave').onclick=chSave;
+ $('#chmAdd').onclick=()=>{const v=$('#chmPick').value;if(!v)return;const [kind,ref]=v.split('\u0001');chEdit.hops.push({kind,ref});chRender()};
+ $('#chmHops').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const H=chEdit.hops,d=b.dataset;
+  if(d.hrm!=null)H.splice(+d.hrm,1);else if(d.hup!=null){const i=+d.hup;[H[i-1],H[i]]=[H[i],H[i-1]]}else if(d.hdn!=null){const i=+d.hdn;[H[i+1],H[i]]=[H[i],H[i+1]]}chRender()});
+ $('#chBody').addEventListener('click',e=>{const b=e.target.closest('button');if(b)chAct(b)});
+ for(const id of ['#ovModal','#rtModal','#chModal','#veModal'])$(id).addEventListener('keydown',e=>{if(e.key==='Escape')$(id).hidden=true})}
+/* —— 系统代理方式 / 守卫 / 服务模式 —— */
+st.svc=null;
+async function renderSvc(){if(!TAURI)return;try{st.svc=await invoke('service_status')}catch(e){return}const i=st.svc,run=i.status&&i.status.running,t=$('#svcTag');
+ t.className='tag '+(i.installed?(run?'ok':'info'):'dim');t.textContent=i.installed?(run?'服务运行中，正在托管内核':'服务已安装'):(i.available?'没有安装':'这个系统不支持');
+ $('#svcInst').hidden=i.installed||!i.available;$('#svcUn').hidden=!i.installed;$('#cSvc').disabled=!i.installed&&!(st.cs||{}).service_mode}
+function renderClientExt(info){const s=st.cs||{};
+ if(info.via_service){$('#coreTag').textContent='内核运行中 · 服务托管'}
+ segSet('#cPacSeg',s.pac_mode?'1':'0');$('#cPacEd').hidden=!s.pac_mode;$('#cPacCap').textContent=s.pac_mode?`系统按 PAC 脚本决定哪些网站走代理。PAC 地址：${info.pac_url||''}`:'所有程序的 HTTP 代理都指向 Nelah，绕过列表里的地址直连。';
+ if(document.activeElement!==$('#cPac'))$('#cPac').value=s.pac_script||'';
+ $('#cGuard').checked=!!s.proxy_guard;if(document.activeElement!==$('#cGuardInt'))$('#cGuardInt').value=s.guard_interval||30;$('#cSvc').checked=!!s.service_mode;
+ if(document.activeElement!==$('#bkUrl')){$('#bkUrl').value=s.webdav_url||'';$('#bkUser').value=s.webdav_user||'';$('#bkPass').placeholder=s.webdav_pass?'已保存，留空表示不修改':'坚果云要用「应用密码」'}}
+
+/* —— 快捷键 —— */
+st.hkA=[];
+const KEYN=e=>{const c=e.code;if(/^Key[A-Z]$/.test(c))return c.slice(3);if(/^Digit\d$/.test(c))return c.slice(5);if(/^F\d{1,2}$/.test(c))return c;if(/^Numpad\d$/.test(c))return 'Num'+c.slice(6);
+ return {ArrowUp:'Up',ArrowDown:'Down',ArrowLeft:'Left',ArrowRight:'Right',Space:'Space',Enter:'Enter',Tab:'Tab',Home:'Home',End:'End',PageUp:'PageUp',PageDown:'PageDown',Insert:'Insert',Minus:'-',Equal:'=',Comma:',',Period:'.',Slash:'/',Backquote:'`',BracketLeft:'[',BracketRight:']',Semicolon:';',Quote:"'",Backslash:'\\'}[c]||null};
+async function renderHk(){if(!TAURI)return;if(!st.hkA.length)try{st.hkA=await invoke('hotkey_actions')}catch(e){}const hk=(st.cs||{}).hotkeys||{};
+ $('#hkBody').innerHTML=st.hkA.map(([a,l])=>`<div class="hk"><span>${esc(l)}</span><input class="in m" readonly data-hk="${a}" value="${esc(hk[a]||'')}" placeholder="点这里，按组合键" aria-label="${esc(l)}的快捷键"></div>`).join('')}
+async function setHk(a,combo){const cur={...((st.cs||{}).hotkeys||{})},prev={...cur};if(combo)cur[a]=combo;else delete cur[a];
+ const dup=Object.entries(cur).find(([k,v])=>k!==a&&combo&&v===combo);if(dup){toast(`${combo} 已经给「${(st.hkA.find(x=>x[0]===dup[0])||[,''])[1]}」用了`,'err');renderHk();return}
+ const ok=await cpatch({hotkeys:cur},combo?`已设置 ${combo}`:'已清除');if(!ok){await cpatch({hotkeys:prev})}renderHk()}
+
+/* —— WebDAV 备份 —— */
+async function bkList(){if(!TAURI)return;const b=$('#bkBody');if(!(st.cs||{}).webdav_url){b.innerHTML='<div class="empty"><b>还没设置 WebDAV。</b><span>填上地址和账号，就能把配置备份到坚果云、Nextcloud、群晖等网盘，换电脑时一键恢复。</span></div>';$('#bkSum').textContent='';return}
+ b.innerHTML='<div class="muted"><span class="spin"></span> 正在读取备份列表…</div>';
+ try{const L=await invoke('webdav_list');$('#bkSum').textContent=L.length?`${L.length} 份备份`:'';
+  b.innerHTML=L.map(f=>`<div class="bkrow"><div style="min-width:0"><b class="m">${esc(f.name)}</b><div class="cap" style="margin:3px 0 0">${fmt(f.size)}${f.modified?' · '+esc(new Date(f.modified).toLocaleString('zh-CN',{hour12:false})):''}</div></div><button class="btn sm pri" data-bkr="${esc(f.name)}">恢复</button><button class="btn sm dng-o" data-bkd="${esc(f.name)}">删除</button></div>`).join('')||'<div class="empty"><b>WebDAV 里还没有备份。</b><span>点右上角「立即备份」。</span></div>'}
+ catch(e){b.innerHTML=`<div class="empty"><b style="color:var(--bad)">读取失败</b><span>${esc(String(e))}</span></div>`}}
+
+/* —— 出口 IP / 网站测试 —— */
+const WEB_SITES=[['Google','https://www.google.com/generate_204'],['YouTube','https://www.youtube.com/generate_204'],['GitHub','https://github.com'],['OpenAI','https://chatgpt.com'],['Claude','https://claude.ai'],['Telegram','https://web.telegram.org']];
+const flag=cc=>cc&&/^[A-Za-z]{2}$/.test(cc)?String.fromCodePoint(...[...cc.toUpperCase()].map(c=>127397+c.charCodeAt(0))):'';
+st.ip=null;st.ipShow=false;st.site={};
+async function loadIp(btn){const run=async()=>{try{st.ip=TAURI?await invoke('ip_info'):await (async()=>{const r=await fetch('https://api.ip.sb/geoip');const j=await r.json();return {ip:j.ip,country:j.country,country_code:j.country_code,region:j.region,city:j.city,isp:j.isp||j.organization,asn:j.asn?'AS'+j.asn:'',timezone:j.timezone}})();st.ipErr=null}catch(e){st.ip=null;st.ipErr=String(e)}renderIp()};
+ $('#ipBody').innerHTML='<div class="muted"><span class="spin"></span> 正在查询出口 IP…</div>';btn?await busy(btn,'查询中…',run):await run()}
+function renderIp(){const b=$('#ipBody'),i=st.ip;if(!i){b.innerHTML=`<div class="muted">${st.ipErr?esc(st.ipErr):'还没查询'}</div>`;return}
+ const ip=st.ipShow?i.ip:String(i.ip).replace(/^(\d+\.\d+)\.\d+\.(\d+)$/,'$1.***.$2').replace(/^([0-9a-f]+:[0-9a-f]+):.*:([0-9a-f]+)$/i,'$1:…:$2');
+ b.innerHTML=`<div class="ipbig"><span style="font-size:26px">${flag(i.country_code)}</span><span class="m">${esc(ip)}</span><button class="btn sm ghost" id="ipEye">${st.ipShow?'隐藏':'显示'}</button></div>
+  <dl class="ipkv"><dt>位置</dt><dd>${esc([i.country,i.region,i.city].filter((x,j,a)=>x&&a.indexOf(x)===j).join(' · ')||'—')}</dd><dt>运营商</dt><dd>${esc(i.isp||'—')}${i.asn?` <span class="muted">${esc(String(i.asn).startsWith('AS')?i.asn:'AS'+i.asn)}</span>`:''}</dd><dt>时区</dt><dd>${esc(i.timezone||'—')}</dd></dl>`}
+function sitesList(){return TAURI&&st.cs&&st.cs.test_sites&&st.cs.test_sites.length?st.cs.test_sites:WEB_SITES}
+function renderSites(){$('#siteBody').innerHTML=sitesList().map(([n,u])=>{const r=st.site[u];return `<button class="site" data-site="${esc(u)}" title="${esc(u)}"><b>${esc(n)}</b><span>${!r?'<span class="mut">点击测试</span>':r.busy?'<span class="spin"></span>':r.ok?sig(r.ms,false)+r.ms+' ms':`<span class="bad">${esc(r.error||'失败')}</span>`}</span></button>`}).join('')}
+async function testSite(u){st.site[u]={busy:true};renderSites();let r;
+ try{if(TAURI)r=await invoke('site_test',{url:u});else{const g=mainGroup();if(!g)throw new Error('没有代理组');const j=await api(`/proxies/${encodeURIComponent(g.name)}/delay?url=${encodeURIComponent(u)}&timeout=6000`);r={ok:true,ms:j.delay}}}catch(e){r={ok:false,error:/timeout|超时/i.test(String(e))?'超时':'失败'}}
+ st.site[u]=r;renderSites()}
+async function testSites(btn){await busy(btn,'测试中…',()=>Promise.all(sitesList().map(([,u])=>testSite(u))))}
+
+function initExt(){
+ $('#ipBtn').onclick=e=>loadIp(e.currentTarget);$('#ipBody').addEventListener('click',e=>{if(e.target.id==='ipEye'){st.ipShow=!st.ipShow;renderIp()}});
+ $('#siteBtn').onclick=e=>testSites(e.currentTarget);$('#siteBody').addEventListener('click',e=>{const b=e.target.closest('[data-site]');if(b)testSite(b.dataset.site)});renderSites();
+ setTimeout(()=>loadIp(),2500);
+ if(!TAURI)return;
+ for(const id of ['#hkSec','#bkSec'])$(id).hidden=false;$('#clientSec').after($('#hkSec'));$('#hkSec').after($('#bkSec'));
+ segClick('#cPacSeg',v=>cpatch({pac_mode:v==='1'},v==='1'?'已改用 PAC 脚本':'已改用普通代理'));
+ $('#cPacSave').onclick=()=>cpatch({pac_script:$('#cPac').value},'PAC 脚本已保存');$('#cPacReset').onclick=()=>cpatch({pac_script:''},'已恢复默认 PAC 脚本');
+ $('#cGuard').onchange=e=>cpatch({proxy_guard:e.target.checked},e.target.checked?'系统代理守卫已开启':'系统代理守卫已关闭');
+ $('#cGuardInt').onchange=e=>cpatch({guard_interval:+e.target.value||30},'检查间隔已保存');
+ $('#cSvc').onchange=e=>busy(e.target,'',()=>cpatch({service_mode:e.target.checked},e.target.checked?'内核已交给服务托管':'内核已改回普通方式运行')).finally(renderSvc);
+ $('#svcInst').onclick=e=>busy(e.currentTarget,'等待管理员授权…',async()=>{await invoke('service_install');st.cs=await invoke('settings_get');toast('服务已安装，内核改由服务托管','ok');renderClient();renderCore()}).catch(()=>{}).finally(renderSvc);
+ $('#svcUn').onclick=e=>{const b=e.currentTarget;arm(b,()=>busy(b,'等待管理员授权…',async()=>{await invoke('service_uninstall');st.cs=await invoke('settings_get');toast('服务已卸载','ok');renderClient()}).catch(()=>{}).finally(renderSvc),'确认卸载')};
+ $('#hkBody').addEventListener('keydown',e=>{const i=e.target.closest('[data-hk]');if(!i)return;if(e.key==='Tab')return;e.preventDefault();
+  if((e.key==='Backspace'||e.key==='Delete'||e.key==='Escape')&&!e.ctrlKey&&!e.altKey&&!e.metaKey){if(e.key!=='Escape')setHk(i.dataset.hk,'');i.blur();return}
+  const k=KEYN(e);const mods=[e.ctrlKey&&'Ctrl',e.altKey&&'Alt',e.shiftKey&&'Shift',e.metaKey&&'Super'].filter(Boolean);
+  if(!k){i.value=mods.join('+')+(mods.length?'+…':'');return}if(!mods.length){toast('要带上 Ctrl / Alt / Shift / Win 中的一个','err');return}
+  const c=[...mods,k].join('+');i.value=c;i.blur();setHk(i.dataset.hk,c)});
+ $('#hkBody').addEventListener('focusout',()=>setTimeout(renderHk,50));
+ $('#bkForm').onsubmit=async e=>{e.preventDefault();const p={webdav_url:$('#bkUrl').value.trim(),webdav_user:$('#bkUser').value.trim()};if($('#bkPass').value)p.webdav_pass=$('#bkPass').value;
+  if(p.webdav_url&&!/^https?:\/\//.test(p.webdav_url)){toast('WebDAV 地址要以 http:// 或 https:// 开头','err');return}
+  if(await cpatch(p,'WebDAV 账号已保存')){$('#bkPass').value='';bkList()}};
+ $('#bkList').onclick=bkList;
+ $('#bkNow').onclick=e=>busy(e.currentTarget,'正在备份…',async()=>{const n=await invoke('webdav_backup');toast('已备份到 '+n,'ok');await bkList()}).catch(()=>{});
+ $('#bkBody').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.bkr)arm(b,()=>busy(b,'正在恢复…',async()=>{const n=await invoke('webdav_restore',{name:b.dataset.bkr});st.cs=await invoke('settings_get');await loadProfiles();await loadVpn();await loadOv();await loadChains();await refreshAll();renderClient();renderHk();toast(`已恢复 ${n} 个文件，内核已重启`,'ok')}).catch(()=>{}),'确认恢复？会覆盖本机配置');
+  else if(b.dataset.bkd)arm(b,()=>busy(b,'正在删除…',async()=>{await invoke('webdav_delete',{name:b.dataset.bkd});await bkList()}).catch(()=>{}),'确认删除')});
+ renderSvc();renderHk();bkList()}
 function initVpn(){
  $('#vpnFile').onchange=e=>{const fs=e.target.files;if(fs&&fs.length)vpnFiles(fs).finally(()=>e.target.value='')};
  const dz=$('#vpnDrop');dz.onclick=()=>$('#vpnFile').click();dz.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#vpnFile').click()}};
@@ -1610,9 +1940,9 @@ function initVpn(){
   else if(d.vtog){const v=st.vpn.items.find(x=>x.id===d.vtog);busy(b,v.enabled?'正在停用…':'正在启用…',async()=>{await invoke('vpn_update',{id:v.id,enabled:!v.enabled});await refreshAll();await loadVpn();toast(v.enabled?`已停用 ${v.name}`:`已启用 ${v.name}`,'ok')}).catch(()=>loadVpn())}
   else if(d.vedit){const v=st.vpn.items.find(x=>x.id===d.vedit);if(v)vmOpen({mode:'edit',view:v})}
   else if(d.vdel){const v=st.vpn.items.find(x=>x.id===d.vdel);arm(b,()=>busy(b,'正在删除…',async()=>{await invoke('vpn_delete',{id:v.id});await refreshAll();await loadVpn();toast(`已删除 ${v.name}`,'ok')}).catch(()=>{}),'确认删除')}});
- if(TAURI){const sec=$('#vpnSec');$('#pfSec').after(sec);$('#h2Vpn').textContent='二、OpenVPN';loadVpn()}
+ if(TAURI){const sec=$('#vpnSec');$('#pfSec').after(sec);sec.after($('#chSec'));$('#chSec').after($('#ovSec'));$('#chSec').hidden=$('#ovSec').hidden=false;$('#h2Vpn').textContent='二、OpenVPN';loadVpn();loadOv();loadChains()}
  renderVpn()}
-applyLook();renderSubForm();initTauri();initVpn();
+applyLook();renderSubForm();initTauri();initVpn();initOvCh();initExt();
 (TAURI?bootTauri().catch(e=>toast('读取客户端信息失败：'+e)):Promise.resolve()).then(()=>{updBackend();route();connect()});
 }
 </script>

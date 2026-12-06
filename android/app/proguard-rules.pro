@@ -1,0 +1,6 @@
+-keep class com.acnekot.nelah.core.Native { *; }
+-keepclassmembers class kotlinx.serialization.json.** { *** Companion; }
+-keep,includedescriptorclasses class com.acnekot.nelah.**$$serializer { *; }
+-keepclassmembers class com.acnekot.nelah.** { *** Companion; kotlinx.serialization.KSerializer serializer(...); }
+-keep class io.github.d4viddf.hyperisland_kit.** { *; }
+-dontwarn org.snakeyaml.engine.**

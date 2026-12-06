@@ -1,6 +1,6 @@
 [package]
 name = "nelah"
-version = "0.1.8"
+version = "0.1.9"
 description = "Nelah — mihomo 桌面客户端"
 authors = ["acnekot"]
 edition = "2021"
@@ -26,9 +26,13 @@ tokio = { version = "1", features = ["time", "sync", "macros"] }
 anyhow = "1"
 rand = "0.8"
 base64 = "0.22"
+rquickjs = "0.15.0"
+tauri-plugin-global-shortcut = "2"
 
 [target.'cfg(windows)'.dependencies]
 sysproxy = "0.3"
+winreg = "0.10"
+winapi = { version = "0.3.9", features = ["wininet"] }
 
 [profile.release]
 codegen-units = 1
