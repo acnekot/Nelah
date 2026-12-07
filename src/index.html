@@ -171,8 +171,9 @@ tr.go{cursor:pointer}
 .bar3{height:3px;background:var(--rule2);margin-bottom:8px}.bar3 i{display:block;height:100%;background:var(--pp);transform-origin:left;animation:grow 1.1s var(--ease) both}
 @keyframes grow{from{transform:scaleX(0)}}
 /* 切页：按导航方向滑入 */
-.rise{animation:rise .7s var(--ease) both}
-@keyframes rise{from{opacity:0;transform:translate(var(--dx),18px);filter:blur(6px)}}
+.rise{animation:rise .3s var(--ease) both}
+@keyframes rise{from{opacity:.4;transform:translate3d(var(--dx),8px,0)}}
+.swap{animation:swap .3s var(--ease) both}@keyframes swap{from{opacity:.4;transform:translate3d(0,8px,0)}}
 html[data-anim=lite] .rise{animation:fade .3s both}@keyframes fade{from{opacity:0}}
 .fig{position:relative}.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 svg .t{fill:var(--ink);font:11px var(--mono)}svg .tm{fill:var(--ink3);font:10px var(--mono)}svg .gl{stroke:var(--rule2)}
@@ -587,7 +588,13 @@ html[data-bg=wall] .panel,html[data-bg=wall] .page .sec,html[data-bg=wall] .grp{
 .gdots i{width:10px;height:10px;background:var(--tile-h);box-shadow:inset 0 0 0 1px var(--rule)}
 .gdots i.lat-g{background:var(--ok)}.gdots i.lat-y{background:var(--warn)}.gdots i.lat-r,.gdots i.lat-x{background:var(--bad);opacity:.75}
 .gdots i.on{outline:2px solid var(--pp);outline-offset:1px}
-.grp:not(.folded) .ngrid{animation:foldIn .2s ease}
+.grp.opening .ngrid{animation:foldIn .22s var(--ease)}
+/* 滑动指示块：选中项切换时滑过去 */
+.slide{position:relative}.slide>.ind{position:absolute;left:0;top:0;pointer-events:none;z-index:0;will-change:transform;transition:transform .34s var(--ease),width .34s var(--ease),height .34s var(--ease),opacity .2s}
+.seg.slide>.ind{background:var(--p)}.seg.slide>button{position:relative;z-index:1;background:transparent}.seg.slide>button.on{background:transparent}
+.tabs.slide>.ind{background:var(--pp);height:3px}.tabs.slide>button.on{border-bottom-color:transparent}
+#nav.slide>.ind{background:var(--pl);box-shadow:inset 3px 0 var(--pp)}#nav.slide>a{z-index:1}#nav.slide>a.on{background:transparent;box-shadow:none}
+@media (max-width:760px){#nav.slide>.ind{box-shadow:inset 0 -3px var(--pp)}}
 @keyframes foldIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.grp:not(.folded) .ngrid{animation:none}.grp-h .fold-b svg{transition:none}}
 </style>
@@ -665,7 +672,7 @@ td.spd{position:relative}td.spd i{position:absolute;right:8px;bottom:7px;height:
 .sblive{padding:14px 20px 18px}
 .sblive div.sbh{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:var(--ink3);margin-bottom:8px;font-weight:600}
 .sbh .lg{display:flex;align-items:center;gap:5px;font-weight:500;font-size:11.5px}.sbh .lg i{width:8px;height:8px;display:inline-block;margin-left:6px}.sbh .lg .d{background:var(--pp)}.sbh .lg .u{background:var(--ok)}
-.sblive canvas{height:64px;margin-bottom:12px;background:var(--ctl)}
+.sblive canvas{height:64px;margin-bottom:12px;background:none}
 .sblive div.sbr{display:grid;grid-template-columns:40px minmax(0,1fr) 42px;align-items:baseline;padding:3px 0;font:600 16px var(--sans);font-variant-numeric:tabular-nums}
 .sbr .k{font:500 12.5px var(--sans);color:var(--ink3)}.sbr.dn .v{color:var(--pp)}.sbr.up .v{color:var(--ok)}.sbr small{font-size:11.5px;color:var(--ink3);text-align:right}
 /* —— 首页订阅环形图 —— */
@@ -912,6 +919,19 @@ window.__nb=st; // 调试用：在控制台查看面板状态
 
 /* ---------- 外观 ---------- */
 const darkMQ=matchMedia('(prefers-color-scheme: dark)');
+const SLIDE_SEL='.seg,.tabs,#nav';
+function slideInd(c){if(!c||!c.isConnected)return;const on=c.querySelector(':scope>.on');let i=c.querySelector(':scope>.ind');
+ if(!i){i=document.createElement('i');i.className='ind';i.setAttribute('aria-hidden','true');i.style.transition='none';c.prepend(i);c.classList.add('slide');requestAnimationFrame(()=>requestAnimationFrame(()=>i.style.transition=''))}
+ if(!on||!c.offsetWidth){i.style.opacity=0;return}
+ const tabs=c.classList.contains('tabs'),w=on.offsetWidth,h=tabs?3:on.offsetHeight,x=on.offsetLeft,y=tabs?on.offsetTop+on.offsetHeight-3:on.offsetTop;
+ if(i.style.opacity==='0'){i.style.transition='none';requestAnimationFrame(()=>requestAnimationFrame(()=>i.style.transition=''))}
+ i.style.opacity=1;i.style.width=w+'px';i.style.height=h+'px';i.style.transform=`translate3d(${x}px,${y}px,0)`}
+const slideQ=new Set();let slideRaf=0;
+function slideLater(c){slideQ.add(c);if(!slideRaf)slideRaf=requestAnimationFrame(()=>{slideRaf=0;slideQ.forEach(slideInd);slideQ.clear()})}
+const slideAll=()=>$$(SLIDE_SEL).forEach(slideLater);
+new MutationObserver(ms=>{for(const m of ms){const t=m.target;if(t.nodeType!==1)continue;if(t.matches(SLIDE_SEL))slideLater(t);else if(m.type==='attributes'&&t.parentElement&&t.parentElement.matches(SLIDE_SEL))slideLater(t.parentElement)}})
+ .observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['class','hidden']});
+addEventListener('resize',slideAll);addEventListener('load',slideAll);
 const segSet=(id,v)=>$$(id+' button').forEach(b=>b.classList.toggle('on',(b.dataset.v||b.dataset.m)===String(v)));
 function applyLook(){
  R.dataset.skin=cfg.skin==='auto'?(darkMQ.matches?'dark':'light'):cfg.skin;R.dataset.anim=cfg.anim;R.dataset.bg=cfg.bgm;
@@ -1053,13 +1073,16 @@ function renderNodeCard(){
  $('#hnTags').innerHTML=[p.type,p.udp?'UDP':'',g.now!==fin?'经 '+g.now:''].filter(Boolean).map(t=>`<span class="tag dim">${esc(t)}</span>`).join('');
  const dl=$('#hnDelay');if(st.testing.has(fin)||st.switching){dl.innerHTML='<span class="spin"></span>';return}dl.innerHTML=(d||tested(g.now)?sig(d,tested(g.now)):'')+(d?d+' ms':tested(g.now)?'超时':'未测速');dl.className='m dly '+(d?latCls(d):tested(g.now)?'lat-r':'muted')}
 function renderHome(){renderHomeSub();renderNodeCard();renderNet();renderMode();$('#hnTest').classList.toggle('busy',!!(st.homeGroup&&st.gtesting.has(st.homeGroup)))}
+/* 把 CSS 变量里的颜色（可能是 color-mix）换成 "r,g,b"：画布在部分 WebView2 上不认 color-mix */
+const rgbCache={};function rgbOf(v){const k=v+R.dataset.skin;if(rgbCache[k])return rgbCache[k];const e=document.createElement('i');e.style.color=`var(${v})`;e.style.display='none';document.body.appendChild(e);
+ const c=getComputedStyle(e).color;e.remove();const cv=document.createElement('canvas');cv.width=cv.height=1;const x=cv.getContext('2d');x.fillStyle='#000';x.fillStyle=c;x.fillRect(0,0,1,1);const d=x.getImageData(0,0,1,1).data;return rgbCache[k]=`${d[0]},${d[1]},${d[2]}`}
 function drawSpark(){const c=$('#sbSpark');if(!c.offsetWidth)return;const r=devicePixelRatio||1,W=c.offsetWidth,H=c.offsetHeight;c.width=W*r;c.height=H*r;
- const x=c.getContext('2d');x.scale(r,r);const cs=getComputedStyle(R),max=Math.max(1024,...st.spark.flat())*1.1,n=60;
+ const x=c.getContext('2d');x.scale(r,r);x.fillStyle=`rgba(${rgbOf('--ink')},.06)`;x.fillRect(0,0,W,H);const cs=getComputedStyle(R),max=Math.max(1024,...st.spark.flat())*1.1,n=60;
  const pts=Array(Math.max(0,n-st.spark.length)).fill([0,0]).concat(st.spark.slice(-n)),X=j=>j/(n-1)*W,Y=v=>H-1-v/max*(H-4);
  x.strokeStyle=cs.getPropertyValue('--rule2');x.lineWidth=1;[.33,.66].forEach(f=>{x.beginPath();x.moveTo(0,Math.round(H*f)+.5);x.lineTo(W,Math.round(H*f)+.5);x.stroke()});
- [[1,cs.getPropertyValue('--pp').trim(),true],[0,cs.getPropertyValue('--ok').trim(),false]].forEach(([i,col,fill])=>{x.beginPath();pts.forEach((p,j)=>j?x.lineTo(X(j),Y(p[i])):x.moveTo(X(j),Y(p[i])));
-  if(fill){x.save();x.lineTo(W,H);x.lineTo(0,H);x.closePath();const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,col+'66');g.addColorStop(1,col+'00');try{x.fillStyle=g;x.fill()}catch(e){}x.restore();x.beginPath();pts.forEach((p,j)=>j?x.lineTo(X(j),Y(p[i])):x.moveTo(X(j),Y(p[i])))}
-  x.strokeStyle=col;x.lineWidth=fill?1.8:1.4;x.lineJoin='round';x.stroke()});
+ [[1,rgbOf('--pp'),true],[0,rgbOf('--ok'),false]].forEach(([i,rgb,fill])=>{const col=`rgb(${rgb})`;{x.beginPath();pts.forEach((p,j)=>j?x.lineTo(X(j),Y(p[i])):x.moveTo(X(j),Y(p[i])));
+  if(fill){x.save();x.lineTo(W,H);x.lineTo(0,H);x.closePath();const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,`rgba(${rgb},.4)`);g.addColorStop(1,`rgba(${rgb},0)`);x.fillStyle=g;x.fill();x.restore();x.beginPath();pts.forEach((p,j)=>j?x.lineTo(X(j),Y(p[i])):x.moveTo(X(j),Y(p[i])))}
+  x.strokeStyle=col;x.lineWidth=fill?1.8:1.4;x.lineJoin='round';x.stroke()}});
  x.strokeStyle=cs.getPropertyValue('--rule');x.beginPath();x.moveTo(0,H-.5);x.lineTo(W,H-.5);x.stroke()}
 function renderLive(){
  const [uv,uu]=split(st.up),[dv,du]=split(st.down),[mv,mu]=split(st.mem);
@@ -1298,25 +1321,48 @@ function drawTopo(force){
  const d=topoData();st.topo.d=d;const vf=d.fell?TFMT.count:TFMT[st.topo.m];
  $('#topoInfo').textContent=d.n?`${d.n} 个活动连接${d.fell?' · 当前没有流量，按连接数画':''}`:'';
  {const hw=W-12,n=d.cols.length;$('#topoHd').innerHTML=d.cols.map((k,i)=>{const x=i*hw/(n-1);return `<span style="${i===n-1?`right:18px`:`left:${18+x}px`}">${topoLabel(k)}</span>`}).join('')}
- if(!d.n){svg.style.height='220px';svg.setAttribute('viewBox',`0 0 ${W} 220`);svg.innerHTML=`<text class="tm" x="${W/2}" y="110" text-anchor="middle">现在没有活动连接。有连接时，这里会画出 来源 → 进程 → 规则 → 代理组 → 出站 的流向。</text>`;return}
+ if(!d.n){st.topo.lay=null;cancelAnimationFrame(st.topo.raf||0);svg.style.height='220px';svg.setAttribute('viewBox',`0 0 ${W} 220`);svg.innerHTML=`<text class="tm" x="${W/2}" y="110" text-anchor="middle">现在没有活动连接。有连接时，这里会画出 来源 → 进程 → 规则 → 代理组 → 出站 的流向。</text>`;return}
  const nw=12,gap=16,maxN=Math.max(...d.nodes.map(c=>c.length)),H=Math.max(420,maxN*50+20),nc=d.cols.length,cw=(W-nw)/(nc-1);
  const maxCol=Math.max(...d.nodes.map(c=>c.reduce((a,n)=>a+n.v,0))),sc=(H-20-gap*(maxN-1))/maxCol;
- d.nodes.forEach((col,ci)=>{const h=col.reduce((a,n)=>a+Math.max(4,n.v*sc),0)+gap*(col.length-1);let y=(H-h)/2;col.forEach(n=>{n.x=ci*cw;n.h=Math.max(4,n.v*sc);n.y=y;n.oo=0;n.io=0;y+=n.h+gap})});
+ d.nodes.forEach((col,ci)=>{const h=col.reduce((a,n)=>a+Math.max(4,n.v*sc),0)+gap*(col.length-1);let y=(H-h)/2;col.forEach(n=>{n.ci=ci;n.x=ci*cw;n.h=Math.max(4,n.v*sc);n.y=y;n.oo=0;n.io=0;y+=n.h+gap})});
  const L=d.links.sort((a,b)=>a.a.y-b.a.y||a.b.y-b.b.y),maxSp=Math.max(1,...L.map(l=>l.spd)),fast=new Set(L.filter(l=>l.spd>maxSp*.04).sort((a,b)=>b.spd-a.spd).slice(0,10));
- let p='<g class="lks">';const fl=[];
- L.forEach((l,li)=>{const t=Math.max(1.5,l.v*sc),a=l.a,b=l.b,x0=a.x+nw,y0=a.y+a.oo+t/2,x1=b.x,y1=b.y+b.io+t/2,mx=(x0+x1)/2;a.oo+=t;b.io+=t;
-  const pc=Object.entries(l.pc).sort((x,y)=>y[1]-x[1])[0][0],dd=`M${x0},${y0}C${mx},${y0} ${mx},${y1} ${x1},${y1}`;
-  p+=`<path class="lk ${pc}" data-li="${li}" d="${dd}" stroke-width="${t.toFixed(1)}"/>`;
-  if(fast.has(l))fl.push({p:new Path2D(dd),v:34/(2.6-2*Math.sqrt(l.spd/maxSp))})});
+ // 目标布局：方块和连线都带一个稳定的 key，刷新时按 key 从旧位置补间过去
+ const T={W,H,nw,nc,cw,vf,nodes:[],links:[],fl:[]};
+ d.nodes.forEach((col,ci)=>col.forEach((n,ni)=>T.nodes.push({key:ci+'\u0001'+n.k,ni,x:n.x,y:n.y,h:n.h,n})));
+ L.forEach((l,li)=>{const t=Math.max(1.5,l.v*sc),a=l.a,b=l.b,y0=a.y+a.oo+t/2,y1=b.y+b.io+t/2;a.oo+=t;b.io+=t;
+  const pc=Object.entries(l.pc).sort((x,y)=>y[1]-x[1])[0][0],lk={key:a.ci+'\u0001'+a.k+'\u0002'+b.ci+'\u0001'+b.k,li,x0:a.x+nw,y0,x1:b.x,y1,t,pc};T.links.push(lk);
+  if(fast.has(l))T.fl.push({lk,v:34/(2.6-2*Math.sqrt(l.spd/maxSp))})});
+ cancelAnimationFrame(st.topo.raf||0);
+ const P=st.topo.lay,anim=P&&P.W===W&&cfg.anim!=='off'&&!reduceMQ.matches;
+ const done=()=>{st.topo.lay=topoPaint(T,1,null);topoFx(T.fl.map(f=>({p:new Path2D(lkPath(f.lk)),v:f.v})),W,H);if(st.topo.hl)topoHL(st.topo.hl)};
+ if(!anim)return done();
+ fx.list=[];
+ const from={pn:new Map(P.nodes.map(n=>[n.key,n])),pl:new Map(P.links.map(l=>[l.key,l])),H:P.H},nk=new Set(T.nodes.map(n=>n.key)),lkk=new Set(T.links.map(l=>l.key));
+ from.goneN=P.nodes.filter(n=>!nk.has(n.key)&&!n.gone);from.goneL=P.links.filter(l=>!lkk.has(l.key)&&!l.gone);
+ const t0=performance.now(),D=480;
+ const step=now=>{const k=Math.min(1,(now-t0)/D);if(k>=1)return done();st.topo.lay=topoPaint(T,1-Math.pow(1-k,3),from);st.topo.raf=requestAnimationFrame(step)};
+ st.topo.raf=requestAnimationFrame(step)}
+const lerp=(a,b,e)=>a+(b-a)*e;
+const lkPath=l=>{const mx=(l.x0+l.x1)/2;return `M${l.x0},${l.y0}C${mx},${l.y0} ${mx},${l.y1} ${l.x1},${l.y1}`};
+/* 画一帧拓扑：e=1 是最终状态；from 不为空时在旧布局和新布局之间插值，新出现的长出来，消失的缩没 */
+function topoPaint(T,e,from){
+ const svg=$('#topo'),{W,nw,nc,cw,vf}=T,H=from?lerp(from.H,T.H,e):T.H;
+ const nodes=T.nodes.map(n=>{const f=from&&from.pn.get(n.key);if(!from)return n;
+  if(f)return {...n,x:lerp(f.x,n.x,e),y:lerp(f.y,n.y,e),h:lerp(f.h,n.h,e)};const h=n.h*e;return {...n,y:n.y+(n.h-h)/2,h,op:e}});
+ const links=T.links.map(l=>{const f=from&&from.pl.get(l.key);if(!from)return l;
+  if(f)return {...l,x0:lerp(f.x0,l.x0,e),y0:lerp(f.y0,l.y0,e),x1:lerp(f.x1,l.x1,e),y1:lerp(f.y1,l.y1,e),t:lerp(f.t,l.t,e)};return {...l,t:l.t*e,op:e}});
+ const goneN=from?from.goneN.map(n=>{const h=n.h*(1-e);return {...n,y:n.y+(n.h-h)/2,h,op:1-e,gone:1}}):[],goneL=from?from.goneL.map(l=>({...l,t:l.t*(1-e),op:1-e,gone:1})):[];
+ let p='<g class="lks">';
+ links.concat(goneL).forEach(l=>{p+=`<path class="lk ${l.pc}"${l.gone?'':` data-li="${l.li}"`} d="${lkPath(l)}" stroke-width="${Math.max(.1,l.t).toFixed(1)}"${l.op!=null?` style="opacity:${l.op.toFixed(2)}"`:''}/>`});
  p+='</g><g class="nds">';
- d.nodes.forEach((col,ci)=>col.forEach((n,ni)=>{const last=ci===nc-1,first=ci===0,lx=last?n.x-8:n.x+nw+8,anc=last?'end':'start',room=Math.max(60,(last||first?cw*.8:cw*.62)),mxc=Math.floor(room/7.2),kk=(n.type==='out'||/^h\d+$/.test(n.type))&&!n.other?fn(n.k):n.k,lab=kk.length>mxc?kk.slice(0,mxc-1)+'…':kk;
+ nodes.concat(goneN).forEach(o=>{const n=o.n,ci=n.ci,ni=o.ni,last=ci===nc-1,first=ci===0,lx=last?o.x-8:o.x+nw+8,anc=last?'end':'start',room=Math.max(60,(last||first?cw*.8:cw*.62)),mxc=Math.floor(room/7.2),kk=(n.type==='out'||/^h\d+$/.test(n.type))&&!n.other?fn(n.k):n.k,lab=kk.length>mxc?kk.slice(0,mxc-1)+'…':kk;
   const cls=n.type==='out'||n.type==='grp'?polCls(n.k):/^h\d+$/.test(n.type)?'hop':'';
-  const lw=Math.min(room,lab.length*8.4+14),hx=last?n.x-lw:n.x,hy=Math.min(n.y,n.y+n.h/2-(n.h>=30?22:11)),hh=Math.max(n.h,n.h>=30?44:22);
-  p+=`<g class="tn t-${n.type} ${cls}${n.other?' oth':''}" data-ni="${ci}:${ni}"${n.other?'':' tabindex="0" role="button"'}><rect class="hit" x="${hx}" y="${hy}" width="${lw+nw}" height="${hh}"/><rect class="bar" x="${n.x}" y="${n.y}" width="${nw}" height="${n.h}"/>`
-   +`<text x="${lx}" y="${n.y+n.h/2}" dy="${n.h>=30?'-.25em':'.35em'}" text-anchor="${anc}"><tspan class="tl">${esc(lab)}</tspan></text>`
-   +(n.h>=30?`<text x="${lx}" y="${n.y+n.h/2}" dy="1.05em" text-anchor="${anc}" class="tv">${vf(n.v)} · ${n.n} 个连接</text>`:'')+'</g>'}));
- p+='</g>';svg.style.height=H+'px';svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=p;topoFx(fl,W,H);
- if(st.topo.hl)topoHL(st.topo.hl)}
+  const lw=Math.min(room,lab.length*8.4+14),hx=last?o.x-lw:o.x,hy=Math.min(o.y,o.y+o.h/2-(o.h>=30?22:11)),hh=Math.max(o.h,o.h>=30?44:22),live=!o.gone&&!n.other;
+  p+=`<g class="tn t-${n.type} ${cls}${n.other?' oth':''}"${o.gone?'':` data-ni="${ci}:${ni}"`}${live?' tabindex="0" role="button"':''}${o.op!=null?` style="opacity:${o.op.toFixed(2)}"`:''}><rect class="hit" x="${hx}" y="${hy}" width="${lw+nw}" height="${hh}"/><rect class="bar" x="${o.x}" y="${o.y}" width="${nw}" height="${Math.max(0,o.h)}"/>`
+   +`<text x="${lx}" y="${o.y+o.h/2}" dy="${o.h>=30?'-.25em':'.35em'}" text-anchor="${anc}"><tspan class="tl">${esc(lab)}</tspan></text>`
+   +(o.h>=30?`<text x="${lx}" y="${o.y+o.h/2}" dy="1.05em" text-anchor="${anc}" class="tv">${vf(n.v)} · ${n.n} 个连接</text>`:'')+'</g>'});
+ p+='</g>';svg.style.height=H+'px';svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=p;
+ return {W,H,nodes,links}}
 /* 拓扑流动效果画在单独的 canvas 上：每帧只重绘这一层，不触发 SVG 的样式和重排 */
 const fx={list:[],raf:0,last:0};
 function topoFx(list,W,H){const c=$('#topoFx'),dpr=Math.min(2,devicePixelRatio||1);fx.list=list;
@@ -1456,11 +1502,11 @@ function syncSearch(){const g=$('#gq');g.value=st.q[st.page]||'';g.placeholder=Q
 const RENDER={proxies:renderProxies,logs:renderLogs,rules:()=>{renderRules();renderRuleProv()},overview:renderHome,subs:()=>{renderSubs();renderMerge();renderSubForm();renderProfiles()},connections:renderConns,config:()=>{renderBackends();renderCore();renderClient()}};
 function route(){
 const jump=st.jump; const p=(location.hash||'#overview').slice(1),next=PAGES.includes(p)?p:'overview',prevI=PAGES.indexOf(st.page),nextI=PAGES.indexOf(next);
- R.style.setProperty('--dx',st.page&&prevI!==nextI?(nextI>prevI?'28px':'-28px'):'0px');st.page=next;
+ R.style.setProperty('--dx',st.page&&prevI!==nextI?(nextI>prevI?'16px':'-16px'):'0px');st.page=next;
  $$('.page').forEach(s=>s.classList.toggle('on',s.id==='p-'+next));$$('#nav a').forEach(a=>a.classList.toggle('on',a.dataset.p===next));$('#pgTitle').textContent=TITLES[next];$('#pgSub').textContent='';document.title=TITLES[next]+' · Nelah';
- [...$('#p-'+next).children].forEach((el,i)=>{el.classList.remove('rise');void el.offsetWidth;el.style.animationDelay=Math.min(i,6)*70+'ms';el.classList.add('rise')});
+ [...$('#p-'+next).children].forEach((el,i)=>{el.classList.remove('rise');void el.offsetWidth;el.style.animationDelay='0ms';el.classList.add('rise')});
  if(next!=='connections')closeDetail();syncSearch();(RENDER[next]||(()=>{}))();render();drawAll();
- scrollTo({top:0});
+ scrollTo({top:0});slideAll();
  if(jump==='nmSec'&&next==='subs'){st.jump=null;setTimeout(()=>$('#nmSec').scrollIntoView({behavior:'smooth'}),80)}else if(jump&&next==='proxies')setTimeout(jumpGroup,80)}
 addEventListener('hashchange',route);setInterval(render,1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){render();drawAll()}});
 const roS=new ResizeObserver(drawAll);roS.observe($('#topoBox'));roS.observe($('#hitBox'));roS.observe($('#flowBox'));
@@ -1489,7 +1535,7 @@ $('#modeSeg').addEventListener('click',e=>{const b=e.target.closest('button');if
 async function setMode(b){const m=b.dataset.m;if(TAURI){await patchCfg({mode:m},'已切到'+b.textContent+'模式');return}try{if(!st.demo)await api('/configs',{method:'PATCH',body:JSON.stringify({mode:m})});st.mode=m;st.rt.mode=m;renderMode();toast('已切到'+b.textContent+'模式')}catch(x){toast('切换失败：'+x.message)}}
 // 代理
 $('#groups').addEventListener('click',e=>{const nt=e.target.closest('[data-ntest]');if(nt){e.stopPropagation();const n=nt.dataset.ntest;isGroup(n)?testGroup(n):testNames([n],'',nt);return}const t=e.target.closest('[data-test],[data-sel],[data-fold]');if(!t)return;
- if(t.dataset.test)testGroup(t.dataset.test,t);else if(t.dataset.sel)selectNode(t.dataset.sel,t.dataset.n);else{st.fold[t.dataset.fold]=!st.fold[t.dataset.fold];store.set('fold',st.fold);renderProxies()}});
+ if(t.dataset.test)testGroup(t.dataset.test,t);else if(t.dataset.sel)selectNode(t.dataset.sel,t.dataset.n);else{const g=t.dataset.fold;st.fold[g]=!st.fold[g];store.set('fold',st.fold);renderProxies();if(!st.fold[g]){const el=[...$$('#groups .grp')].find(x=>x.dataset.grp===g);if(el){el.classList.add('opening');setTimeout(()=>el.classList.remove('opening'),260)}}}});
 $('#groups').addEventListener('contextmenu',e=>{const t=e.target.closest('[data-n]');if(!t)return;e.preventDefault();const n=t.dataset.n;isGroup(n)?testGroup(n):testNames([n],'')});
 $('#pxHide').onchange=renderProxies;segClick('#pxSort',v=>{st.pxSort=v;segSet('#pxSort',v);renderProxies()});
 $('#pxFoldAll').onclick=e=>{const gs=groupList(),allFold=gs.every(g=>st.fold[g]);gs.forEach(g=>st.fold[g]=!allFold);store.set('fold',st.fold);renderProxies()};
@@ -1531,7 +1577,7 @@ segClick('#topoM',v=>{st.topo.m=v;segSet('#topoM',v);st.topo.hl=null;drawTopo(tr
  svg.addEventListener('click',e=>{const g=e.target.closest('.tn');if(g)open(g)});
  svg.addEventListener('keydown',e=>{const g=e.target.closest('.tn');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();open(g)}});
  svg.addEventListener('focusin',e=>{const g=e.target.closest('.tn');if(g){st.topo.hold=true;topoHL(g.dataset.ni)}});svg.addEventListener('focusout',()=>{st.topo.hold=false;topoClear()})}
-segClick('#cTabs',v=>{st.cTab=v;renderConns();drawAll()});
+segClick('#cTabs',v=>{const ch=st.cTab!==v;st.cTab=v;if(ch)st.topo.lay=null;renderConns();drawAll();if(ch){const el=$(v==='stats'?'#cStats':v==='topo'?'#cTopo':'#cLive');el.classList.remove('swap');void el.offsetWidth;el.classList.add('swap')}});
 $('#cPause').onclick=e=>{st.cPause=!st.cPause;e.target.textContent=st.cPause?'继续刷新':'暂停刷新';renderConns()};
 $('#cBody').addEventListener('click',e=>{const b=e.target.closest('[data-kill]');if(b){e.stopPropagation();withBusy(b,()=>kill(b.dataset.kill));return}const tr=e.target.closest('[data-cid]');if(tr)openDetail(tr.dataset.cid)});
 $('#cBody').addEventListener('contextmenu',e=>{const td=e.target.closest('td');if(!td||!td.textContent.trim())return;e.preventDefault();const v=td.dataset.copy||td.textContent.trim().replace(/\s+/g,' ');copy(v,'：'+v.slice(0,40))});

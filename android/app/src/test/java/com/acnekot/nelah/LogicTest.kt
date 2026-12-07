@@ -5,6 +5,9 @@ import com.acnekot.nelah.core.RuntimeConfig
 import com.acnekot.nelah.core.Settings
 import com.acnekot.nelah.ui.flagOf
 import com.acnekot.nelah.ui.maskIp
+import com.acnekot.nelah.ui.buildTopo
+import com.acnekot.nelah.ui.interpTopo
+import com.acnekot.nelah.ui.layoutTopo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -126,5 +129,23 @@ class LogicTest {
         assertEquals(3, c2.size)
         assertEquals(7, c2[0].size)
         assertTrue(c2[0].last().endsWith("其他 14 项"))
+    }
+
+    @Test
+    fun topologyTween() {
+        fun c(id: String, rule: String, out: String, sp: Long) = com.acnekot.nelah.ui.Conn(id, "TCP", "h", "443", "", rule, "", listOf(out, "G"), 0, 0, 0, sp, 0)
+        fun lay(cs: List<com.acnekot.nelah.ui.Conn>) = buildTopo(cs, "speed").let { (cols, links) -> layoutTopo(cols, links, 300f, 10f, 6f, 30f, 10f, 320f, 3f) }
+        val a = lay(listOf(c("1", "Match", "HK", 100), c("2", "GeoIP", "DIRECT", 10)))
+        val b = lay(listOf(c("1", "Match", "HK", 10), c("3", "DomainSuffix", "JP", 100)))
+        val start = interpTopo(a, b, 0f)
+        val end = interpTopo(a, b, 1f)
+        val mk = "0\u0000Match"
+        assertEquals(a.nodes.first { it.key == mk }.y, start.nodes.first { it.key == mk }.y, 0.01f)
+        assertEquals(b.nodes.first { it.key == mk }.y, end.nodes.first { it.key == mk }.y, 0.01f)
+        // 新出现的从 0 高度长出来，消失的在补间里还在、正在淡出
+        assertEquals(0f, start.nodes.first { it.key == "0\u0000DomainSuffix" }.h, 0.01f)
+        val mid = interpTopo(a, b, 0.5f)
+        assertTrue(mid.nodes.any { it.key == "0\u0000GeoIP" && it.alpha in 0.4f..0.6f })
+        assertFalse(end.nodes.any { it.key == "0\u0000GeoIP" })
     }
 }

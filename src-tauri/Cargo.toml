@@ -1,6 +1,6 @@
 [package]
 name = "nelah"
-version = "0.1.10"
+version = "0.1.11"
 description = "Nelah — mihomo 桌面客户端"
 authors = ["acnekot"]
 edition = "2021"

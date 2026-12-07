@@ -4,6 +4,13 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.EaseOutCubic
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -73,7 +80,12 @@ fun App(vm: MainViewModel, onToggle: () -> Unit, onPickImage: () -> Unit, onImpo
             Rail(tab) { vm.tab.value = it }
             Box(Modifier.width(1.dp).fillMaxHeight().background(C.rule))
             Box(Modifier.weight(1f).fillMaxHeight().background(C.bg).systemBarsPadding()) {
-                AnimatedContent(tab, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tab") { t ->
+                AnimatedContent(tab, transitionSpec = {
+                    // 往下的页从下方滑入，往上的页从上方滑入；淡入淡出很短，避免两页叠在一起发虚
+                    val dir = if (targetState > initialState) 1 else -1
+                    (slideInVertically(tween(320, easing = EaseOutCubic)) { it / 14 * dir } + fadeIn(tween(220, 60)))
+                        .togetherWith(slideOutVertically(tween(200)) { -it / 24 * dir } + fadeOut(tween(120)))
+                }, label = "tab") { t ->
                     when (t) {
                         0 -> HomeScreen(vm, onToggle)
                         1 -> ProxiesScreen(vm)
@@ -125,19 +137,22 @@ private fun Rail(tab: Int, onTab: (Int) -> Unit) {
             Text(label, color = color, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
         }
         Spacer(Modifier.weight(1f))
-        TABS.forEachIndexed { i, (icon, name) ->
-            val on = i == tab
-            Row(
-                Modifier.fillMaxWidth().height(60.dp).background(if (on) C.pl else Color.Transparent)
-                    .clickable(role = Role.Tab) { onTab(i) }.semantics { selected = on; contentDescription = name },
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.width(3.dp).fillMaxHeight().background(if (on) C.brand else Color.Transparent))
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(icon, null, tint = if (on) C.pp else C.ink3, modifier = Modifier.size(24.dp))
-                    Text(name, color = if (on) C.pp else C.ink3, fontSize = 10.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.padding(top = 2.dp))
+        val ind by animateDpAsState(60.dp * tab, spring(dampingRatio = 0.8f, stiffness = 450f), label = "rail")
+        Box(Modifier.fillMaxWidth().height(60.dp * TABS.size)) {
+            // 选中块：滑到新选中的那一项
+            Row(Modifier.offset(y = ind).fillMaxWidth().height(60.dp).background(C.pl)) { Box(Modifier.width(3.dp).fillMaxHeight().background(C.brand)) }
+            Column {
+                TABS.forEachIndexed { i, (icon, name) ->
+                    val on = i == tab
+                    Column(
+                        Modifier.fillMaxWidth().height(60.dp).clickable(role = Role.Tab) { onTab(i) }.semantics { selected = on; contentDescription = name },
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+                    ) {
+                        val c by androidx.compose.animation.animateColorAsState(if (on) C.pp else C.ink3, tween(250), label = "c")
+                        Icon(icon, null, tint = c, modifier = Modifier.size(24.dp))
+                        Text(name, color = c, fontSize = 10.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.padding(top = 2.dp))
+                    }
                 }
-                Spacer(Modifier.width(3.dp))
             }
         }
     }

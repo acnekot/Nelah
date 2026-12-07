@@ -53,6 +53,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.togetherWith
 import com.acnekot.nelah.svc.ProxyService
 
 @Composable
@@ -78,7 +79,8 @@ fun ConnectionsScreen(vm: MainViewModel) {
                 val on = sub == k
                 Column(Modifier.clickable(role = Role.Tab) { sub = k }.padding(end = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(l, color = if (on) C.ink else C.ink3, fontSize = 16.sp, fontWeight = if (on) FontWeight.ExtraBold else FontWeight.Medium, modifier = Modifier.padding(vertical = 8.dp))
-                    Box(Modifier.width(28.dp).height(3.dp).background(if (on) C.brand else Color.Transparent))
+                    val w by androidx.compose.animation.core.animateDpAsState(if (on) 28.dp else 0.dp, androidx.compose.animation.core.tween(260), label = "u")
+                    Box(Modifier.width(w).height(3.dp).background(C.brand))
                 }
             }
             Spacer(Modifier.weight(1f))
@@ -86,7 +88,11 @@ fun ConnectionsScreen(vm: MainViewModel) {
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(C.rule))
         Spacer(Modifier.height(12.dp))
-        if (sub == "topo") Topology(conns) else ConnList(conns) { vm.closeConn(it) }
+        androidx.compose.animation.AnimatedContent(sub, transitionSpec = {
+            val dir = if (targetState == "list") 1 else -1
+            (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(300, easing = androidx.compose.animation.core.EaseOutCubic)) { it / 10 * dir } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200, 60)))
+                .togetherWith(androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)))
+        }, label = "sub") { t -> if (t == "topo") Topology(conns) else ConnList(conns) { vm.closeConn(it) } }
     }
 }
 
@@ -136,7 +142,7 @@ private fun Empty(text: String) {
 
 /* ---------------- 拓扑（桑基图）：应用 → 规则 → 代理组 → 出站 ---------------- */
 
-internal class TNode(val col: Int, val key: String, var w: Double = 0.0, var n: Int = 0, var y: Float = 0f, var h: Float = 0f, var outY: Float = 0f, var inY: Float = 0f)
+internal class TNode(val col: Int, val key: String, var w: Double = 0.0, var n: Int = 0, var y: Float = 0f, var h: Float = 0f, var outY: Float = 0f, var inY: Float = 0f, var alpha: Float = 1f)
 
 /** 把连接汇总成列和连线；每列最多 [maxPer] 个，多的合并成「其他 N 项」 */
 internal fun buildTopo(conns: List<Conn>, metric: String, maxPer: Int = 7): Pair<List<List<String>>, Map<Pair<String, String>, Double>> {
@@ -175,7 +181,17 @@ private fun Topology(conns: List<Conn>) = Column(Modifier.fillMaxWidth().vertica
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxWidth().background(C.panel).border(1.dp, C.rule2)) {
         val widthPx = with(density) { maxWidth.toPx() }
-        val L = with(density) { layoutTopo(cols, links, widthPx, 10.dp.toPx(), 6.dp.toPx(), 30.dp.toPx(), 10.dp.toPx(), 320.dp.toPx(), 3.dp.toPx()) }
+        val target = remember(cols, links, widthPx) { with(density) { layoutTopo(cols, links, widthPx, 10.dp.toPx(), 6.dp.toPx(), 30.dp.toPx(), 10.dp.toPx(), 320.dp.toPx(), 3.dp.toPx()) } }
+        // 数据刷新或切换度量时，从当前显示的样子补间到新布局
+        val shown = remember { arrayOfNulls<TLayout>(1) }
+        var from by remember { mutableStateOf<TLayout?>(null) }
+        val prog = remember { androidx.compose.animation.core.Animatable(1f) }
+        LaunchedEffect(target) {
+            from = shown[0]
+            prog.snapTo(0f)
+            prog.animateTo(1f, androidx.compose.animation.core.tween(480, easing = androidx.compose.animation.core.EaseOutCubic))
+        }
+        val L = interpTopo(from, target, prog.value).also { shown[0] = it }
         Column {
             Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)) {
                 heads.forEachIndexed { i, h ->
@@ -198,8 +214,8 @@ private fun Topology(conns: List<Conn>) = Column(Modifier.fillMaxWidth().vertica
                         moveTo(x0, lk.ya); cubicTo(mx, lk.ya, mx, lk.yb, x1, lk.yb)
                         lineTo(x1, lk.yb + lk.hb); cubicTo(mx, lk.yb + lk.hb, mx, lk.ya + lk.ha, x0, lk.ya + lk.ha); close()
                     }
-                    val col = if (a.col == 0) colors[0] else colors[a.col]
-                    drawPath(p, col.copy(alpha = if (dark) 0.20f else 0.22f))
+                    val col = colors[a.col]
+                    drawPath(p, col.copy(alpha = (if (dark) 0.20f else 0.22f) * lk.alpha))
                 }
                 // 文字可用宽度：前面几列用到下一列方块前；最后两列中间的空隙一人一半
                 val dx = if (L.xs.size > 1) L.xs[1] - L.xs[0] else size.width
@@ -208,7 +224,8 @@ private fun Topology(conns: List<Conn>) = Column(Modifier.fillMaxWidth().vertica
                     val name = n.key.substringAfter('\u0000')
                     val last = n.col == cols.lastIndex
                     val c = when { last && name == "DIRECT" -> C.green; last && name == "REJECT" -> C.bad; last -> C.blue; else -> colors[n.col] }
-                    drawRect(if (name.startsWith("其他 ")) ink3 else c, topLeft = Offset(L.xs[n.col], n.y), size = Size(barW, n.h))
+                    drawRect(if (name.startsWith("其他 ")) ink3 else c, topLeft = Offset(L.xs[n.col], n.y), size = Size(barW, n.h), alpha = n.alpha)
+                    if (n.alpha < 0.5f) continue
                     val sub = when (metric) { "bytes" -> fmtBytes(n.w.toLong()); "count" -> "${n.w.toLong()} 个"; else -> splitSpeed(n.w.toLong()).let { it.first + " " + it.second } }
                     label(measurer, name, sub, L.xs[n.col], n.y + n.h / 2, barW, labelW(n.col), right = last, ink = ink, ink3 = ink3)
                 }
@@ -218,7 +235,38 @@ private fun Topology(conns: List<Conn>) = Column(Modifier.fillMaxWidth().vertica
     Text("线越粗流量越大；点「活动」看每条连接，可以单独断开", color = C.ink3, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
 }
 
-internal class TLink(val a: TNode, val b: TNode, val ya: Float, val ha: Float, val yb: Float, val hb: Float)
+internal class TLink(val a: TNode, val b: TNode, val ya: Float, val ha: Float, val yb: Float, val hb: Float, val alpha: Float = 1f) {
+    val key get() = a.key + "\u0002" + b.key
+}
+
+private fun lerp(a: Float, b: Float, e: Float) = a + (b - a) * e
+
+/** 在旧布局和新布局之间插值：同 key 的方块和连线移过去，新出现的长出来，消失的缩没并淡出 */
+internal fun interpTopo(from: TLayout?, to: TLayout, e: Float): TLayout {
+    if (from == null || e >= 1f) return to
+    val fn = from.nodes.associateBy { it.key }
+    val tk = to.nodes.map { it.key }.toHashSet()
+    val map = HashMap<String, TNode>()
+    val nodes = to.nodes.map { n ->
+        val f = fn[n.key]
+        val m = if (f != null) TNode(n.col, n.key, n.w, n.n, lerp(f.y, n.y, e), lerp(f.h, n.h, e))
+        else { val h = n.h * e; TNode(n.col, n.key, n.w, n.n, n.y + (n.h - h) / 2, h, alpha = e) }
+        map[n.key] = m; m
+    }
+    val gone = from.nodes.filter { it.key !in tk && it.alpha > 0.01f }.map { f -> val h = f.h * (1 - e); TNode(f.col, f.key, f.w, f.n, f.y + (f.h - h) / 2, h, alpha = (1 - e) * f.alpha).also { map["~" + f.key] = it } }
+    val fl = from.links.associateBy { it.key }
+    val lk = to.links.map { it.key }.toHashSet()
+    val links = to.links.map { l ->
+        val a = map[l.a.key]!!; val b = map[l.b.key]!!
+        val f = fl[l.key]
+        if (f != null) TLink(a, b, lerp(f.ya, l.ya, e), lerp(f.ha, l.ha, e), lerp(f.yb, l.yb, e), lerp(f.hb, l.hb, e))
+        else TLink(a, b, l.ya + l.ha * (1 - e) / 2, l.ha * e, l.yb + l.hb * (1 - e) / 2, l.hb * e, e)
+    } + from.links.filter { it.key !in lk && it.alpha > 0.01f }.map { f ->
+        val a = map[f.a.key] ?: map["~" + f.a.key] ?: f.a; val b = map[f.b.key] ?: map["~" + f.b.key] ?: f.b
+        TLink(a, b, f.ya + f.ha * e / 2, f.ha * (1 - e), f.yb + f.hb * e / 2, f.hb * (1 - e), (1 - e) * f.alpha)
+    }
+    return TLayout(nodes + gone, links, to.xs, lerp(from.height, to.height, e))
+}
 internal class TLayout(val nodes: List<TNode>, val links: List<TLink>, val xs: List<Float>, val height: Float)
 
 /**

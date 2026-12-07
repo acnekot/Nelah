@@ -29,6 +29,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -201,18 +202,24 @@ fun Btn(text: String, modifier: Modifier = Modifier, kind: Kind = Kind.Plain, ic
     }
 }
 
-/** 分段选择：选中项蓝底白字带对勾（桌面版 .seg） */
+/** 分段选择：选中项蓝底白字带对勾，蓝块会滑到新选中的位置（桌面版 .seg） */
 @Composable
 fun Seg(options: List<Pair<String, String>>, value: String, modifier: Modifier = Modifier, height: Dp = 44.dp, onPick: (String) -> Unit) {
-    Row(modifier.fillMaxWidth().background(C.tile).border(1.dp, C.rule).padding(3.dp)) {
-        options.forEach { (k, l) ->
-            val on = k == value
-            Row(
-                Modifier.weight(1f).height(height - 6.dp).background(if (on) C.brand else Color.Transparent).clickable(role = Role.RadioButton) { onPick(k) },
-                horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (on) { Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(5.dp)) }
-                Text(l, color = if (on) Color.White else C.ink2, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+    val idx = options.indexOfFirst { it.first == value }.coerceAtLeast(0)
+    val pos by androidx.compose.animation.core.animateFloatAsState(idx.toFloat(), androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 500f), label = "seg")
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth().background(C.tile).border(1.dp, C.rule).padding(3.dp)) {
+        val w = maxWidth / options.size
+        Box(Modifier.offset(x = w * pos).size(w, height - 6.dp).background(C.brand))
+        Row(Modifier.fillMaxWidth()) {
+            options.forEach { (k, l) ->
+                val on = k == value
+                Row(
+                    Modifier.weight(1f).height(height - 6.dp).clickable(role = Role.RadioButton) { onPick(k) },
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (on) { Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(5.dp)) }
+                    Text(l, color = if (on) Color.White else C.ink2, fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+                }
             }
         }
     }
