@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 33) notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
         handle(intent)
         setContent {
-            NelahTheme {
+            NelahTheme(androidx.compose.foundation.isSystemInDarkTheme()) {
                 App(
                     vm,
                     onToggle = { toggle() },
@@ -71,7 +71,7 @@ class MainActivity : ComponentActivity() {
         if (i?.getStringExtra(EXTRA_ROUTE) == "home") vm.tab.value = 0
         val data = i?.data
         if (data != null && (data.scheme == "clash" || data.scheme == "mihomo")) {
-            data.getQueryParameter("url")?.let { pendingImport.value = it; vm.tab.value = 2 }
+            data.getQueryParameter("url")?.let { pendingImport.value = it; vm.tab.value = TAB_PROFILES }
         }
     }
 

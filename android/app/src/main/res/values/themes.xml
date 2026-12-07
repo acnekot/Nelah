@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Nelah" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.Nelah" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
-    <color name="bg">#FF1B1C20</color>
+    <color name="bg">#FFE2E5EA</color>
     <color name="brand">#FF1A4BE0</color>
 </resources>

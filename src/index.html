@@ -6,7 +6,7 @@
 <title>Nelah</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1024 1024'%3E%3Crect width='1024' height='1024' fill='%231A4BE0'/%3E%3Cpath fill='%23fff' d='M184 336V136l196 200h264l196-200v200 504H184z'/%3E%3Cg fill='%231A4BE0'%3E%3Crect x='304' y='508' width='320' height='72'/%3E%3Cpath d='M612 432l148 112-148 112z'/%3E%3Crect x='304' y='660' width='196' height='72'/%3E%3C/g%3E%3C/svg%3E">
 <!-- 字体：桌面版自带 Inter；网页版异步加载 Google Fonts，加载不到也不阻塞首屏 -->
-<style>@font-face{font-family:"NB Inter";font-style:normal;font-weight:100 900;font-display:swap;src:local("Inter Variable"),local("Inter"),url(fonts/inter-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}</style>
+<style>@font-face{font-family:"NB Flags";font-display:swap;src:url(fonts/flags.woff2) format("woff2");unicode-range:U+1F1E6-1F1FF,U+1F3F4,U+E0062-E007F}@font-face{font-family:"NB Inter";font-style:normal;font-weight:100 900;font-display:swap;src:local("Inter Variable"),local("Inter"),url(fonts/inter-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}</style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap" media="print" onload="this.media='all'">
 <style>
 /* VOICE: 和 NEKOPLAY 同一套语言——安静、直角、数字说话
@@ -15,7 +15,7 @@
    COLOUR/TYPE: #F4F5F7 / 平铺深灰 + 单一主色 #1A4BE0；Inter + Noto Sans SC，全部无衬线，数字用等宽数字
    LAYOUT: 顶部导航（3px 滑动下划线）+ 3px 黑线；内容最宽 1344；列表用 64px 行 */
 :root{--p:#1A4BE0;--ease:cubic-bezier(.16,1,.3,1);--blur:16px;--a:.72;--dx:0px;
- --sans:"NB Inter",Inter,"Segoe UI","Microsoft YaHei UI","PingFang SC","Noto Sans SC","Noto Sans CJK SC",sans-serif;--mono:var(--sans)}
+ --sans:"NB Flags","NB Inter",Inter,"Segoe UI","Microsoft YaHei UI","PingFang SC","Noto Sans SC","Noto Sans CJK SC",sans-serif;--mono:var(--sans)}
 html[data-skin=light]{color-scheme:light;--bg:#F4F5F7;--bar:rgba(244,245,247,.84);--glass:rgba(255,255,255,var(--a));--ink:#0E1117;--ink2:#3D4350;--ink3:#5B6170;--mute:#9AA0AC;--strong:#0E1117;--rule:#D5D8DF;--rule2:#E1E3E8;--panel:#FFFFFF;--hov:rgba(14,17,23,.04);--pp:var(--p);--pl:color-mix(in oklab,var(--p) 14%,white);--ok:#157A3E;--bad:#C42B2B;--warn:#C77700;--inv:#FFFFFF;--solid:#fff}
 html[data-skin=dark]{color-scheme:dark;--bg:#141518;--bar:rgba(20,21,24,.86);--glass:rgba(24,25,29,var(--a));--ink:#ECEEF2;--ink2:#C3C7D0;--ink3:#8E94A0;--mute:#666C78;--strong:#ECEEF2;--rule:rgba(255,255,255,.17);--rule2:rgba(255,255,255,.08);--panel:#1a1b1f;--hov:rgba(255,255,255,.045);--pp:color-mix(in oklab,var(--p) 62%,white);--pl:color-mix(in oklab,var(--p) 22%,#141518);--ok:#3FB872;--bad:#EF5350;--warn:#E3A02B;--inv:#0E1117;--solid:#1b1c20}
 *{box-sizing:border-box;min-width:0}
@@ -795,6 +795,11 @@ html[data-skin=light] #topo .fl{stroke:var(--ink);stroke-opacity:.35}
 <script>
 {
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s),R=document.documentElement;
+/* 节点名前加国旗：名字里已有国旗就不加；没有就按地区关键词找 */
+const FLAG_RE=/[\u{1F1E6}-\u{1F1FF}]{2}/u,FLAG_KW=[['香港|HK|Hong ?Kong','HK'],['台湾|台灣|TW|Taiwan','TW'],['日本|JP|Japan|东京|東京|大阪','JP'],['新加坡|SG|Singapore|狮城','SG'],['美国|美國|US|USA|United States|洛杉矶|硅谷|圣何塞','US'],['韩国|韓國|KR|Korea|首尔','KR'],['英国|UK|GB|London|伦敦','GB'],['德国|DE|Germany|法兰克福','DE'],['法国|FR|France|巴黎','FR'],['荷兰|NL|Netherlands','NL'],['加拿大|CA|Canada','CA'],['澳大利亚|澳洲|AU|Australia','AU'],['俄罗斯|RU|Russia','RU'],['印度|IN|India','IN'],['土耳其|TR|Turkey','TR'],['马来西亚|MY|Malaysia','MY'],['泰国|TH|Thailand','TH'],['越南|VN|Vietnam','VN'],['菲律宾|PH|Philippines','PH'],['阿根廷|AR|Argentina','AR'],['巴西|BR|Brazil','BR'],['澳门|澳門|MO|Macau','MO']].map(([k,c])=>[new RegExp('(^|[^A-Za-z])('+k+')([^A-Za-z]|$)','i'),c]);
+const cc2flag=c=>c&&c.length===2?String.fromCodePoint(...[...c.toUpperCase()].map(x=>0x1F1E6+x.charCodeAt(0)-65)):'';
+const flagOf=n=>{if(!n)return '';const m=String(n).match(FLAG_RE);if(m)return m[0];const k=FLAG_KW.find(([r])=>r.test(n));return k?cc2flag(k[1]):''};
+const fn=n=>{if(!n||FLAG_RE.test(n))return n;const f=flagOf(n);return f?f+' '+n:n};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const split=b=>{b=+b||0;const u=['B','KB','MB','GB','TB'];let i=0;while(b>=1024&&i<4){b/=1024;i++}return [i?b.toFixed(b>=100?0:b>=10?1:2):String(Math.round(b)),u[i]]};
 const fmt=b=>split(b).join(' ');
@@ -1041,10 +1046,10 @@ function renderNodeCard(){
  const g=st.proxies[st.homeGroup],gk=gs.map(x=>x.name+x.type).join('\u0001');
  if(gsel._k!==gk){gsel._k=gk;gsel.innerHTML=gs.map(x=>`<option value="${esc(x.name)}">${esc(x.name)}　${esc(x.type)}</option>`).join('')}
  if(document.activeElement!==gsel)gsel.value=g.name;
- const nk=g.name+'\u0001'+g.all.join('\u0001');if(nsel._k!==nk){nsel._k=nk;nsel.innerHTML=g.all.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}
+ const nk=g.name+'\u0001'+g.all.join('\u0001');if(nsel._k!==nk){nsel._k=nk;nsel.innerHTML=g.all.map(n=>`<option value="${esc(n)}">${esc(fn(n))}</option>`).join('')}
  if(document.activeElement!==nsel)nsel.value=g.now;nsel.disabled=!/selector/i.test(g.type);nsel.title=nsel.disabled?g.type+' 组由内核自动选择':'';
  const fin=resolve(g.now),p=st.proxies[fin]||{},d=lastDelay(g.now);
- $('#hnName').textContent=fin;
+ $('#hnName').textContent=fn(fin);
  $('#hnTags').innerHTML=[p.type,p.udp?'UDP':'',g.now!==fin?'经 '+g.now:''].filter(Boolean).map(t=>`<span class="tag dim">${esc(t)}</span>`).join('');
  const dl=$('#hnDelay');if(st.testing.has(fin)||st.switching){dl.innerHTML='<span class="spin"></span>';return}dl.innerHTML=(d||tested(g.now)?sig(d,tested(g.now)):'')+(d?d+' ms':tested(g.now)?'超时':'未测速');dl.className='m dly '+(d?latCls(d):tested(g.now)?'lat-r':'muted')}
 function renderHome(){renderHomeSub();renderNodeCard();renderNet();renderMode();$('#hnTest').classList.toggle('busy',!!(st.homeGroup&&st.gtesting.has(st.homeGroup)))}
@@ -1084,7 +1089,7 @@ function drawSankey(){
  const COLK=['src','rule','out'];
  nodes.forEach((m,ci)=>Object.values(m).forEach(n=>{const go=OTHER.includes(n.k)?'':` data-go="${COLK[ci]}" data-k="${esc(n.k)}"`;
   p+=`<rect class="nd${ci===2&&n.top?' p':''}"${go} x="${n.x-3}" y="${n.y}" width="${nw+6}" height="${n.h}"><title>${esc(n.k)}：${fmt(n.v)}${go?'（点击查看连接）':''}</title></rect>`;
-  if(n.h>=10){const lab=n.k.length>26?n.k.slice(0,25)+'…':n.k,end=ci===2;p+=`<text class="t" x="${end?n.x-10:n.x+nw+10}" y="${n.y+n.h/2}" dy=".35em" text-anchor="${end?'end':'start'}" style="pointer-events:none">${esc(lab)}</text>`}}));
+  if(n.h>=10){const kk=ci===2?fn(n.k):n.k,lab=kk.length>26?kk.slice(0,25)+'…':kk,end=ci===2;p+=`<text class="t" x="${end?n.x-10:n.x+nw+10}" y="${n.y+n.h/2}" dy=".35em" text-anchor="${end?'end':'start'}" style="pointer-events:none">${esc(lab)}</text>`}}));
  svg.innerHTML=p}
 const AGGN={out:'出站节点',rule:'规则',src:'来源 IP'};
 function renderAgg(){
@@ -1167,7 +1172,7 @@ function logHtml(p){const m=p.match(/^\[(TCP|UDP)\] (\S+) --> (\S+) match (.+?) 
  const e=p.match(/^(.*?)(error: .*)$/);if(e)return `${esc(e[1])}<span class="lerr">${esc(e[2])}</span>`;
  return esc(p)}
 function nrow({num,name,meta,d,t,on,attrs,title,isGrp,test,testing,pending,tags}){const dead=t&&!d&&!isGrp&&!testing;
- return `<div class="nrow${on?' on':''}${dead?' dead':''}${pending?' pending':''}" role="button" tabindex="0" ${attrs} title="${esc(title||name)}"><span class="nn">${esc(num)}</span><span class="nt"><b>${esc(name)}</b>${tags&&tags.length?`<span class="tg">${tags.map(x=>`<span>${esc(x)}</span>`).join('')}</span>`:`<small>${esc(meta)}</small>`}</span><span class="nl ${latCls(d)}">${testing||pending?'<span class="spin"></span>':(isGrp&&!d?'':sig(d,dead))+(d?d+' ms':dead?'超时':'—')}</span><button class="ntest" ${test||''} title="测速" aria-label="测速 ${esc(name)}"><svg viewBox="0 0 24 24"><path d="M13 3 5 13h6l-1 8 8-10h-6z"/></svg></button></div>`}
+ return `<div class="nrow${on?' on':''}${dead?' dead':''}${pending?' pending':''}" role="button" tabindex="0" ${attrs} title="${esc(title||name)}"><span class="nn">${esc(num)}</span><span class="nt"><b>${esc(isGrp?name:fn(name))}</b>${tags&&tags.length?`<span class="tg">${tags.map(x=>`<span>${esc(x)}</span>`).join('')}</span>`:`<small>${esc(meta)}</small>`}</span><span class="nl ${latCls(d)}">${testing||pending?'<span class="spin"></span>':(isGrp&&!d?'':sig(d,dead))+(d?d+' ms':dead?'超时':'—')}</span><button class="ntest" ${test||''} title="测速" aria-label="测速 ${esc(name)}"><svg viewBox="0 0 24 24"><path d="M13 3 5 13h6l-1 8 8-10h-6z"/></svg></button></div>`}
 function mergedNodes(){const dedupe=$('#nmDedupe').checked,map=new Map();
  const add=(px,src)=>{if(NONNODE.includes(px.type))return;const key=dedupe?normName(px.name):px.name;let e=map.get(key);
   if(!e){e={key,names:[],srcs:[],type:px.type,reg:regionOf(px.name),mult:multOf(px.name)};map.set(key,e)}if(!e.names.includes(px.name)){e.names.push(px.name);if(!e.srcs.includes(src))e.srcs.push(src)}};
@@ -1238,13 +1243,13 @@ async function genYaml(){if(!subs.length){toast('先添加至少一个订阅链�
 /* ---------- 代理 ---------- */
 function renderProxies(){
  const P=st.proxies,groups=groupList(),g0=mainGroup(),q=Q('proxies'),hide=$('#pxHide').checked;
- $('#pxTitle').textContent=g0?`${g0.name} → ${resolve(g0.now)}${lastDelay(g0.now)?'，'+lastDelay(g0.now)+' ms':''}`:'代理组';
+ $('#pxTitle').textContent=g0?`${g0.name} → ${fn(resolve(g0.now))}${lastDelay(g0.now)?'，'+lastDelay(g0.now)+' ms':''}`:'代理组';
  const html=groups.map((g,gi)=>{const grp=P[g],open=!st.fold[g],d=lastDelay(grp.now),gm=g.toLowerCase().includes(q);
   let list=grp.all.filter(n=>(!q||gm||n.toLowerCase().includes(q))&&(!hide||isGroup(n)||!tested(n)||lastDelay(n)>0));
   if(st.pxSort==='lat')list=list.slice().sort((a,b)=>(lastDelay(a)||1e9)-(lastDelay(b)||1e9));else if(st.pxSort==='name')list=list.slice().sort((a,b)=>a.localeCompare(b,'zh-CN'));
   if(q&&!list.length&&!gm)return '';
   const dots=open?'':`<div class="gdots" data-fold="${esc(g)}" title="点击展开">${grp.all.map(n=>{const dd=lastDelay(n),c=!tested(n)?'':dd>0?latCls(dd):'lat-x';return `<i class="${c}${n===grp.now?' on':''}" title="${esc(n)}${dd?' · '+dd+' ms':''}"></i>`}).join('')}</div>`;
-  return `<div class="grp${open?'':' folded'}" data-grp="${esc(g)}"><div class="grp-h" data-fold="${esc(g)}"><button class="fold-b" aria-expanded="${open}" aria-label="${open?'折叠':'展开'} ${esc(g)}" title="${open?'折叠':'展开'}"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><h2>${CN[gi]||gi+1}、${esc(g)}</h2><span class="tag dim">${esc(grp.type)}</span><span class="m" style="font-size:12px">${esc(grp.now||'')} <span class="${latCls(d)}">${d?d+' ms':''}</span></span>
+  return `<div class="grp${open?'':' folded'}" data-grp="${esc(g)}"><div class="grp-h" data-fold="${esc(g)}"><button class="fold-b" aria-expanded="${open}" aria-label="${open?'折叠':'展开'} ${esc(g)}" title="${open?'折叠':'展开'}"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button><h2>${CN[gi]||gi+1}、${esc(g)}</h2><span class="tag dim">${esc(grp.type)}</span><span class="m" style="font-size:12px">${esc(fn(grp.now||''))} <span class="${latCls(d)}">${d?d+' ms':''}</span></span>
   <span class="r"><span class="m muted" style="font-size:12px">${open?list.length+' / ':''}${grp.all.length} 个</span><button class="btn sm${st.gtesting.has(g)?' busy':''}" data-test="${esc(g)}"><svg viewBox="0 0 24 24"><path d="M13 3 5 13h6l-1 8 8-10h-6z"/></svg>测速本组</button></span></div>
   ${open?`<div class="ngrid">${list.map(n=>{const ig=isGroup(n);return nrow({num:pad2(grp.all.indexOf(n)+1),name:n,meta:ig?`${P[n].type} · ${resolve(n)}`:(P[n]?P[n].type:''),tags:ig||!P[n]?null:[P[n].type,P[n].udp?'UDP':'',P[n].xudp?'XUDP':''].filter(Boolean),d:lastDelay(n),t:tested(n),on:n===grp.now,isGrp:ig,attrs:`data-sel="${esc(g)}" data-n="${esc(n)}"`,testing:st.testing.has(n)||(isGroup(n)&&st.testing.has(resolve(n))),pending:st.switching===n&&st.switchingG===g,title:n+(/selector/i.test(grp.type)?'\n点击切换':'\n此组由内核自动选择'),test:`data-ntest="${esc(n)}"`})}).join('')}</div>`:dots}</div>`}).join('');
  $('#pxFoldAll').textContent=groups.length&&groups.every(g=>st.fold[g])?'全部展开':'全部折叠';
@@ -1304,7 +1309,7 @@ function drawTopo(force){
   p+=`<path class="lk ${pc}" data-li="${li}" d="${dd}" stroke-width="${t.toFixed(1)}"/>`;
   if(fast.has(l))fl.push({p:new Path2D(dd),v:34/(2.6-2*Math.sqrt(l.spd/maxSp))})});
  p+='</g><g class="nds">';
- d.nodes.forEach((col,ci)=>col.forEach((n,ni)=>{const last=ci===nc-1,first=ci===0,lx=last?n.x-8:n.x+nw+8,anc=last?'end':'start',room=Math.max(60,(last||first?cw*.8:cw*.62)),mxc=Math.floor(room/7.2),lab=n.k.length>mxc?n.k.slice(0,mxc-1)+'…':n.k;
+ d.nodes.forEach((col,ci)=>col.forEach((n,ni)=>{const last=ci===nc-1,first=ci===0,lx=last?n.x-8:n.x+nw+8,anc=last?'end':'start',room=Math.max(60,(last||first?cw*.8:cw*.62)),mxc=Math.floor(room/7.2),kk=(n.type==='out'||/^h\d+$/.test(n.type))&&!n.other?fn(n.k):n.k,lab=kk.length>mxc?kk.slice(0,mxc-1)+'…':kk;
   const cls=n.type==='out'||n.type==='grp'?polCls(n.k):/^h\d+$/.test(n.type)?'hop':'';
   const lw=Math.min(room,lab.length*8.4+14),hx=last?n.x-lw:n.x,hy=Math.min(n.y,n.y+n.h/2-(n.h>=30?22:11)),hh=Math.max(n.h,n.h>=30?44:22);
   p+=`<g class="tn t-${n.type} ${cls}${n.other?' oth':''}" data-ni="${ci}:${ni}"${n.other?'':' tabindex="0" role="button"'}><rect class="hit" x="${hx}" y="${hy}" width="${lw+nw}" height="${hh}"/><rect class="bar" x="${n.x}" y="${n.y}" width="${nw}" height="${n.h}"/>`
@@ -1346,7 +1351,7 @@ function renderConns(){const stats=st.cTab==='stats',topo=st.cTab==='topo';$('#c
  $('#cCount').textContent=[q?`搜索「${st.q.connections}」`:'',src?`来源 ${src}`:'',q||src?`筛选出 ${rows.length} 个`:'',live?(st.cPause?'已暂停刷新':'每秒刷新'):'只保留最近 500 个'].filter(Boolean).join(' · ');
  $('#cTabInfo').textContent=live?`${st.conns.length} 个 · ↓ ${fmt(st.down)}/s`:`${st.closed.length} 个`;
  $('#cKill').style.visibility=live?'':'hidden';$('#cPause').style.visibility=live?'':'hidden';const now=Date.now(),mxS=Math.max(1,...rows.slice(0,400).map(r=>r.downS||0));
- const hostH=h=>{const i=h.lastIndexOf(':');return `<b class="hh">${esc(h.slice(0,i))}</b><span class="hp">:${esc(h.slice(i+1))}</span>`},chainH=c=>{const a=c.split(' → ');return a.length>1?pol(a[0])+' <span class="larr">→</span> <span class="lnode">'+esc(a.slice(1).join(' → '))+'</span>':pol(c)};
+ const hostH=h=>{const i=h.lastIndexOf(':');return `<b class="hh">${esc(h.slice(0,i))}</b><span class="hp">:${esc(h.slice(i+1))}</span>`},chainH=c=>{const a=c.split(' → ');return a.length>1?pol(a[0])+' <span class="larr">→</span> <span class="lnode">'+esc(a.slice(1).map(fn).join(' → '))+'</span>':pol(c)};
  st.cRows=rows;st.cCtx={now,mxS,hostH,chainH,live,empty:rows.length?'':(()=>``||`<tr><td colspan="7"><div class="empty" style="border:0"><b>${q||src?'没有匹配的连接。':live?'现在没有活动连接。':'还没有连接关闭。'}</b><span>${q||src?'换个关键词，或清空顶部搜索框和来源筛选。':live?'有程序联网后会出现在这里。':'活动连接结束后会移到这里。'}</span></div></td></tr>`)()};paintConns(true)}
 const CROW=70;
 function paintConns(force){const tw=$('#cLive .tw'),rows=st.cRows||[],c=st.cCtx;if(!c)return;const {now,mxS,hostH,chainH,live}=c;

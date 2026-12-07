@@ -46,20 +46,33 @@ class ScreenshotTest {
                 "美国 洛杉矶 04" to Node("美国 洛杉矶 04", "Vmess", null, false),
             )
             vm.ip.value = IpInfo("61.228.12.18", "TW", "Taiwan · Taipei", "HiNet")
+            fun cn(id: String, host: String, app: String, rule: String, payload: String, chains: List<String>, d: Long) =
+                com.acnekot.nelah.ui.Conn(id, "TCP", host, "443", app, rule, payload, chains, d / 9, d * 30, d / 20, d, System.currentTimeMillis() - id.toLong() * 37000)
+            vm.conns.value = listOf(
+                cn("1", "rr1---sn.googlevideo.com", "YouTube", "GeoSite", "youtube", listOf("台湾 HiNet | 专线", "神の节点"), 2_400_000),
+                cn("2", "cdn.steamstatic.com", "Steam", "Match", "", listOf("🇭🇰 香港 01", "自动选择", "神の节点"), 1_100_000),
+                cn("3", "api.telegram.org", "Telegram", "GeoSite", "telegram", listOf("台湾 HiNet | 专线", "神の节点"), 180_000),
+                cn("4", "github.com", "Chrome", "DomainSuffix", "github.com", listOf("🇯🇵 日本 东京 02", "神の节点"), 90_000),
+                cn("5", "mi.com", "小米商城", "GeoSite", "cn", listOf("DIRECT"), 60_000),
+                cn("6", "www.bilibili.com", "哔哩哔哩", "GeoSite", "cn", listOf("DIRECT"), 820_000),
+                cn("7", "ads.example.com", "Chrome", "GeoSite", "category-ads", listOf("REJECT"), 0),
+            )
         }
         return vm
     }
 
-    private fun shot(tab: Int, running: Boolean, name: String) {
+    private fun shot(tab: Int, running: Boolean, name: String, light: Boolean = false) {
         val vm = vm(running)
         vm.tab.value = tab
-        rule.setContent { NelahTheme { App(vm, {}, {}, {}) } }
+        rule.setContent { NelahTheme(!light) { App(vm, {}, {}, {}) } }
         rule.mainClock.advanceTimeBy(1500)
         rule.onRoot().captureRoboImage("build/shots/$name.png")
     }
 
     @Test fun homeRunning() = shot(0, true, "home_running")
     @Test fun proxies() = shot(1, true, "proxies")
-    @Test fun settings() = shot(3, false, "settings")
-    @Test fun profilesEmpty() = shot(2, false, "profiles_empty")
+    @Test fun topology() = shot(2, true, "topology")
+    @Test fun profilesEmpty() = shot(3, false, "profiles_empty")
+    @Test fun settings() = shot(4, false, "settings")
+    @Test fun homeLight() = shot(0, true, "home_light", light = true)
 }

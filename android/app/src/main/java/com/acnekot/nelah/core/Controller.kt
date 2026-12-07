@@ -61,6 +61,10 @@ class Controller(private val port: Int, private val secret: String) {
     suspend fun closeAll() {
         call(req("/connections").delete().build())
     }
+    suspend fun closeConn(id: String) {
+        call(req("/connections/${enc(id)}").delete().build())
+    }
+    suspend fun rules(): JsonObject = json.parseToJsonElement(call(req("/rules").build())).jsonObject
     suspend fun connections(): JsonObject = json.parseToJsonElement(call(req("/connections").build())).jsonObject
 
     /** 每秒一次的实时流量 (上传, 下载) 字节/秒 */

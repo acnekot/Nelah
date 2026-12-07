@@ -9,8 +9,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.snakeyaml.engine.v2.api.Load
-import org.snakeyaml.engine.v2.api.LoadSettings
 
 class LogicTest {
     private val src = """
@@ -27,7 +25,7 @@ class LogicTest {
     """.trimIndent()
 
     @Suppress("UNCHECKED_CAST")
-    private fun load(y: String) = Load(LoadSettings.builder().build()).loadFromString(y) as Map<String, Any?>
+    private fun load(y: String) = com.acnekot.nelah.core.Yaml.load(y) as Map<String, Any?>
 
     @Test
     fun vpnModeUsesFd() {
@@ -94,5 +92,39 @@ class LogicTest {
         assertEquals("🇯🇵", flagOf("JP-02 东京"))
         assertEquals("", flagOf("Direct"))
         assertEquals("61.228.***.18", maskIp("61.228.12.18"))
+    }
+
+    /** 回归：长订阅里 emoji 落在 1024 字符缓冲边界时，旧写法会越界（手机上显示「不是合法的 YAML：null」） */
+    @Test
+    fun bigEmojiSubscription() {
+        val flags = listOf("🇭🇰", "🇯🇵", "", "😀", "𝕏", "🇸🇬")
+        val rnd = java.util.Random(1)
+        repeat(30) { round ->
+            val n = 10 + rnd.nextInt(3000)
+            val sb = StringBuilder("proxies:\n")
+            for (i in 0 until n) sb.append("  - {name: '${flags[rnd.nextInt(flags.size)]}节点$i', type: ss, server: a.com, port: 1, cipher: aes-128-gcm, password: x}\n")
+            sb.append("proxy-groups:\n  - {name: 选择, type: select, proxies: ['${flags[0]}节点0']}\nrules:\n  - MATCH,选择\n")
+            val text = sb.toString()
+            Profiles.validate(text)
+            val m = load(RuntimeConfig.build(text, Settings(), 9999, "s", "vpn"))
+            assertEquals("round $round", n, (m["proxies"] as List<*>).size)
+        }
+    }
+
+    @Test
+    fun topologyGroupsAndLinks() {
+        fun c(id: String, app: String, rule: String, chains: List<String>, sp: Long) = com.acnekot.nelah.ui.Conn(id, "TCP", "h$id", "443", app, rule, "", chains, 0, 0, 0, sp, 0)
+        val conns = listOf(c("1", "Chrome", "Match", listOf("HK 01", "节点选择"), 100), c("2", "Chrome", "Match", listOf("HK 01", "节点选择"), 50), c("3", "", "GeoIP", listOf("DIRECT"), 10))
+        val (cols, links) = com.acnekot.nelah.ui.buildTopo(conns, "speed")
+        assertEquals(4, cols.size)
+        assertEquals(listOf("0\u0000Chrome", "0\u0000未知应用"), cols[0])
+        assertEquals(152.0, links["0\u0000Chrome" to "1\u0000Match"]!!, 0.01)
+        assertTrue(cols[3].contains("3\u0000DIRECT"))
+        // 列太多时合并成「其他」
+        val many = (1..20).map { c("$it", "", "R$it", listOf("DIRECT"), it.toLong()) }
+        val (c2, _) = com.acnekot.nelah.ui.buildTopo(many, "count")
+        assertEquals(3, c2.size)
+        assertEquals(7, c2[0].size)
+        assertTrue(c2[0].last().endsWith("其他 14 项"))
     }
 }

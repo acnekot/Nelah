@@ -14,8 +14,8 @@ android {
         applicationId = "com.acnekot.nelah"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.1.9"
+        versionCode = 10
+        versionName = "0.1.10"
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild { cmake { arguments += listOf("-DANDROID_STL=none") } }
     }

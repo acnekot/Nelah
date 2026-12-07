@@ -3,6 +3,8 @@ package com.acnekot.nelah.ui
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,55 +61,62 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
-    Text(title, color = C.pp, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp, top = 20.dp, bottom = 10.dp))
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(C.panel).padding(vertical = 6.dp)) { content() }
+private fun Section(no: Int, title: String, content: @Composable () -> Unit) {
+    SectionHead(no, title)
+    Column(Modifier.fillMaxWidth().background(C.panel).border(1.dp, C.rule2)) { content() }
+}
+
+@Composable
+private fun Line() = Box(Modifier.fillMaxWidth().padding(start = 16.dp).height(1.dp).background(C.rule2))
+
+@Composable
+private fun RowText(title: String, sub: String?, enabled: Boolean, modifier: Modifier) {
+    Column(modifier) {
+        Text(title, color = if (enabled) C.ink else C.mute, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        if (sub != null) Text(sub, color = C.ink3, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 2.dp))
+    }
 }
 
 @Composable
 private fun SwitchRow(title: String, sub: String?, on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Switch) { onChange(!on) }.padding(horizontal = 22.dp, vertical = 14.dp),
+        Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Switch) { onChange(!on) }.padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, color = if (enabled) C.ink else C.mute, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            if (sub != null) Text(sub, color = C.ink3, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
-        }
-        Switch(on, onCheckedChange = null, enabled = enabled, colors = SwitchDefaults.colors(checkedTrackColor = C.pp, checkedThumbColor = C.pl))
+        RowText(title, sub, enabled, Modifier.weight(1f))
+        Text(if (on) "已开启" else "已关闭", color = if (on && enabled) C.pp else C.ink3, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 10.dp))
+        SqSwitch(on, enabled)
     }
+    Line()
 }
 
 @Composable
 private fun PickRow(title: String, sub: String?, value: String, options: List<Pair<String, String>>, enabled: Boolean = true, onPick: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(title, color = if (enabled) C.ink else C.mute, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            if (sub != null) Text(sub, color = C.ink3, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
-        }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+        RowText(title, sub, enabled, Modifier.weight(1f))
         Box {
             Row(
-                Modifier.clip(RoundedCornerShape(24.dp)).background(C.pl).clickable(enabled = enabled, role = Role.DropdownList) { open = true }.padding(horizontal = 18.dp, vertical = 12.dp),
+                Modifier.background(C.tile).border(1.dp, C.rule).clickable(enabled = enabled, role = Role.DropdownList) { open = true }.padding(start = 12.dp, end = 8.dp, top = 9.dp, bottom = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(options.firstOrNull { it.first == value }?.second ?: value, color = C.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Icon(Icons.Outlined.ExpandMore, null, tint = C.ink, modifier = Modifier.padding(start = 6.dp))
+                Text(options.firstOrNull { it.first == value }?.second ?: value, color = C.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Icon(Icons.Outlined.ExpandMore, null, tint = C.ink3, modifier = Modifier.padding(start = 6.dp).size(18.dp))
             }
-            DropdownMenu(open, { open = false }) { options.forEach { (k, l) -> DropdownMenuItem(text = { Text(l) }, onClick = { open = false; onPick(k) }) } }
+            DropdownMenu(open, { open = false }, containerColor = C.panel) { options.forEach { (k, l) -> DropdownMenuItem(text = { Text(l, fontWeight = if (k == value) FontWeight.Bold else FontWeight.Normal, color = if (k == value) C.pp else C.ink) }, onClick = { open = false; onPick(k) }) } }
         }
     }
+    Line()
 }
 
 @Composable
 private fun NavRow(title: String, value: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 22.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(title, color = if (enabled) C.ink else C.mute, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Text(value, color = C.ink3, fontSize = 15.sp, modifier = Modifier.padding(top = 2.dp))
-        }
-        Icon(Icons.Outlined.ChevronRight, null, tint = C.ink3)
+    Row(Modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+        RowText(title, null, enabled, Modifier.weight(1f))
+        Text(value, color = C.ink3, fontSize = 13.sp, maxLines = 1, modifier = Modifier.padding(horizontal = 8.dp).weight(1f, fill = false))
+        Icon(Icons.Outlined.ChevronRight, null, tint = C.ink3, modifier = Modifier.size(18.dp))
     }
+    Line()
 }
 
 @Composable
@@ -120,9 +129,9 @@ fun SettingsScreen(vm: MainViewModel, onPickImage: () -> Unit) {
     val root = s.routeMode == "root"
     val net: ((Settings) -> Settings) -> Unit = { vm.applyNetwork(it) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Title("网络设置")
-        Section("代理模式") {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Title("设置", "改网络相关的设置会自动重新连接")
+        Section(1, "代理模式") {
             PickRow("路由系统流量", "选择用什么方式接管系统流量", s.routeMode, listOf("vpn" to "VPN", "root" to "Root TUN")) { m ->
                 if (m == "root") scope.launch {
                     val ok = withContext(Dispatchers.IO) { Root.available() }
@@ -130,29 +139,29 @@ fun SettingsScreen(vm: MainViewModel, onPickImage: () -> Unit) {
                 } else net { it.copy(routeMode = "vpn") }
             }
         }
-        Section("服务设置") {
+        Section(2, "服务设置") {
             SwitchRow("绕过私有网络", "局域网和本机地址不走代理", s.bypassPrivate) { v -> net { it.copy(bypassPrivate = v) } }
             SwitchRow("DNS 劫持", "所有 DNS 请求交给 Nelah 处理", s.dnsHijack) { v -> net { it.copy(dnsHijack = v) } }
             SwitchRow("启用 IPv6", "IPv6 流量也走代理", s.ipv6) { v -> net { it.copy(ipv6 = v) } }
             PickRow("TUN 协议栈", null, s.stack, listOf("mixed" to "Mixed", "gvisor" to "gVisor", "system" to "System")) { v -> net { it.copy(stack = v) } }
-            NavRow("接口名称", if (root) s.tunName else "${s.tunName}（只在 Root TUN 下生效）", enabled = root) { edit = "tun" }
+            NavRow("接口名称", s.tunName, enabled = root) { edit = "tun" }
             NavRow("MTU", s.mtu.toString()) { edit = "mtu" }
             SwitchRow("自动路由", if (root) "自动添加转发需要的路由" else "VPN 模式下由系统负责路由", s.autoRoute, enabled = root) { v -> net { it.copy(autoRoute = v) } }
             SwitchRow("严格路由", "只允许命中的流量经过 Root TUN", s.strictRoute, enabled = root && s.autoRoute) { v -> net { it.copy(strictRoute = v) } }
             SwitchRow("自动重定向", "用 iptables / nftables 重定向 TCP，性能更好", s.autoRedirect, enabled = root && s.autoRoute) { v -> net { it.copy(autoRedirect = v) } }
             NavRow("不走代理的应用", if (s.bypassApps.isEmpty()) "没有" else "${s.bypassApps.size} 个应用") { apps = true }
         }
-        Section("出站") {
+        Section(3, "出站") {
             PickRow("出站模式", null, s.mode, listOf("rule" to "规则", "global" to "全局", "direct" to "直连")) { vm.setMode(it) }
             SwitchRow("局域网连接", "允许同一局域网的设备用手机当代理（端口 ${s.mixedPort}）", s.allowLan) { v -> net { it.copy(allowLan = v) } }
         }
-        Section("外观与通知") {
+        Section(4, "外观与通知") {
             NavRow("首页图片", if (s.wallpaper == null) "默认图案" else "自定义图片", onClick = onPickImage)
             if (s.wallpaper != null) NavRow("恢复默认图案", "") { SettingsStore.update { it.copy(wallpaper = null) } }
             val island = remember { Notifier.islandSupported(ctx) }
             SwitchRow("超级岛", if (island) "在 HyperOS 超级岛上显示代理状态和实时流量" else "这台设备不支持超级岛，或没有给 Nelah 焦点通知权限", s.island, enabled = island) { v -> SettingsStore.update { it.copy(island = v) } }
         }
-        Section("关于") {
+        Section(5, "关于") {
             val st by CoreManager.state.collectAsState()
             NavRow("Nelah ${ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName}", "mihomo v1.19.34 · ${if (st.route == "root") "Root TUN" else "VPN"}") {
                 ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/acnekot/Nelah")))
@@ -167,8 +176,8 @@ fun SettingsScreen(vm: MainViewModel, onPickImage: () -> Unit) {
             onDismissRequest = { edit = null },
             title = { Text(if (k == "mtu") "MTU" else "接口名称") },
             text = { OutlinedTextField(v, { v = it }, singleLine = true, supportingText = { Text(if (k == "mtu") "1280 – 9000，一般 1500；遇到大文件卡住可以调小" else "字母、数字、- 和 _，最多 15 个字符") }) },
-            confirmButton = { Button(onClick = { edit = null; if (k == "mtu") v.toIntOrNull()?.let { m -> net { it.copy(mtu = m) } } else net { it.copy(tunName = v) } }) { Text("保存") } },
-            dismissButton = { TextButton(onClick = { edit = null }) { Text("取消") } },
+            confirmButton = { Btn("保存", kind = Kind.Primary) { edit = null; if (k == "mtu") v.toIntOrNull()?.let { m -> net { it.copy(mtu = m) } } else net { it.copy(tunName = v) } } },
+            dismissButton = { Btn("取消") { edit = null } },
         )
     }
     if (apps) AppsDialog(s.bypassApps, onDone = { sel -> apps = false; if (sel != null) net { it.copy(bypassApps = sel) } })
@@ -195,7 +204,7 @@ private fun AppsDialog(selected: Set<String>, onDone: (Set<String>?) -> Unit) {
                 LazyColumn(Modifier.heightIn(max = 420.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
                     items(list.filter { q.isBlank() || it.second.contains(q, true) || it.first.contains(q, true) }, key = { it.first }) { (pkg, label) ->
                         Row(Modifier.fillMaxWidth().clickable { sel = if (pkg in sel) sel - pkg else sel + pkg }, verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(pkg in sel, null)
+                            Checkbox(pkg in sel, null, colors = androidx.compose.material3.CheckboxDefaults.colors(checkedColor = C.brand))
                             Column(Modifier.padding(start = 6.dp)) {
                                 Text(label, fontSize = 15.sp)
                                 Text(pkg, fontSize = 11.sp, color = C.ink3)
@@ -205,7 +214,7 @@ private fun AppsDialog(selected: Set<String>, onDone: (Set<String>?) -> Unit) {
                 }
             }
         },
-        confirmButton = { Button(onClick = { onDone(sel) }) { Text("保存（${sel.size}）") } },
-        dismissButton = { TextButton(onClick = { onDone(null) }) { Text("取消") } },
+        confirmButton = { Btn("保存（${sel.size}）", kind = Kind.Primary) { onDone(sel) } },
+        dismissButton = { Btn("取消") { onDone(null) } },
     )
 }

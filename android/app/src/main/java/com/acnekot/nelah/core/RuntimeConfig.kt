@@ -2,8 +2,6 @@ package com.acnekot.nelah.core
 
 import org.snakeyaml.engine.v2.api.Dump
 import org.snakeyaml.engine.v2.api.DumpSettings
-import org.snakeyaml.engine.v2.api.Load
-import org.snakeyaml.engine.v2.api.LoadSettings
 import org.snakeyaml.engine.v2.common.FlowStyle
 
 /**
@@ -23,7 +21,7 @@ object RuntimeConfig {
 
     @Suppress("UNCHECKED_CAST")
     fun build(profileYaml: String?, s: Settings, ctrlPort: Int, secret: String, routeMode: String): String {
-        val loaded = Load(LoadSettings.builder().setAllowDuplicateKeys(true).setCodePointLimit(64 * 1024 * 1024).build()).loadFromString((profileYaml ?: EMPTY).removePrefix("﻿"))
+        val loaded = Yaml.load(profileYaml ?: EMPTY)
         val root = (loaded as? Map<String, Any?>)?.let { LinkedHashMap(it) } ?: throw IllegalArgumentException("配置内容不是键值格式")
 
         listOf("port", "socks-port", "redir-port", "tproxy-port", "external-ui", "external-ui-url", "external-ui-name", "external-controller-tls", "external-controller-unix", "external-controller-pipe").forEach { root.remove(it) }

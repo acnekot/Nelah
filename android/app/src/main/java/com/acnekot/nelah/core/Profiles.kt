@@ -9,8 +9,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import org.snakeyaml.engine.v2.api.Load
-import org.snakeyaml.engine.v2.api.LoadSettings
 import java.io.File
 import java.net.InetSocketAddress
 import java.net.Proxy
@@ -73,8 +71,8 @@ object Profiles {
     fun validate(text: String) {
         val t = text.trim().removePrefix("﻿")
         if (t.isEmpty()) throw IllegalArgumentException("内容是空的")
-        if (!t.contains('\n') && Regex("^[A-Za-z0-9+/=_-]{40,}$").matches(t)) throw IllegalArgumentException("这是 Base64 节点列表，不是 Clash 配置。请在机场后台复制「Clash / Mihomo」订阅链接")
-        val v = runCatching { Load(LoadSettings.builder().build()).loadFromString(t) }.getOrElse { throw IllegalArgumentException("不是合法的 YAML：${it.message?.lineSequence()?.firstOrNull()}") }
+        if (!t.contains(':') && Regex("^[A-Za-z0-9+/=_-]{40,}$").matches(t.filterNot { it.isWhitespace() })) throw IllegalArgumentException("这是 Base64 节点列表，不是 Clash 配置。请在机场后台复制「Clash / Mihomo」订阅链接")
+        val v = runCatching { Yaml.load(t) }.getOrElse { throw IllegalArgumentException("配置文件格式有误：${Yaml.describe(it)}") }
         val m = v as? Map<*, *> ?: throw IllegalArgumentException("配置内容不是键值格式")
         if (m["proxies"] == null && m["proxy-providers"] == null && m["proxy-groups"] == null) throw IllegalArgumentException("配置里没有节点（proxies / proxy-providers）")
     }

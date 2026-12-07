@@ -5,26 +5,28 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Hub
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -38,8 +40,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -50,7 +55,12 @@ import com.acnekot.nelah.core.Phase
 import kotlinx.coroutines.delay
 import java.util.Calendar
 
-private val TABS: List<Pair<ImageVector, String>> = listOf(Icons.Outlined.Speed to "首页", Icons.Outlined.SwapVert to "代理", Icons.Outlined.Description to "订阅", Icons.Outlined.Settings to "设置")
+/** 0 首页 1 代理 2 连接 3 订阅 4 设置 */
+private val TABS: List<Pair<ImageVector, String>> = listOf(
+    Icons.Outlined.Speed to "首页", Icons.Outlined.Language to "代理", Icons.Outlined.Hub to "连接",
+    Icons.Outlined.Description to "订阅", Icons.Outlined.Settings to "设置",
+)
+const val TAB_PROFILES = 3
 
 @Composable
 fun App(vm: MainViewModel, onToggle: () -> Unit, onPickImage: () -> Unit, onImportFile: () -> Unit) {
@@ -61,18 +71,33 @@ fun App(vm: MainViewModel, onToggle: () -> Unit, onPickImage: () -> Unit, onImpo
     Box(Modifier.fillMaxSize().background(C.rail)) {
         Row(Modifier.fillMaxSize()) {
             Rail(tab) { vm.tab.value = it }
-            Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(topStart = 32.dp, bottomStart = 32.dp)).background(C.bg).systemBarsPadding()) {
+            Box(Modifier.width(1.dp).fillMaxHeight().background(C.rule))
+            Box(Modifier.weight(1f).fillMaxHeight().background(C.bg).systemBarsPadding()) {
                 AnimatedContent(tab, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "tab") { t ->
                     when (t) {
                         0 -> HomeScreen(vm, onToggle)
                         1 -> ProxiesScreen(vm)
-                        2 -> ProfilesScreen(vm, onImportFile)
+                        2 -> ConnectionsScreen(vm)
+                        TAB_PROFILES -> ProfilesScreen(vm, onImportFile)
                         else -> SettingsScreen(vm, onPickImage)
                     }
                 }
             }
         }
-        SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).padding(start = 88.dp, bottom = 96.dp))
+        SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(start = 84.dp, end = 12.dp, bottom = 20.dp)) { d -> Toast(d.visuals.message) }
+    }
+}
+
+/** 桌面版的提示条：深色方块，左边一个状态圆点 */
+@Composable
+private fun Toast(text: String) {
+    val bad = listOf("失败", "错误", "没有", "不是", "不能", "超时", "找不到", "拒绝").any { it in text }
+    Row(Modifier.widthIn(max = 480.dp).fillMaxWidth().background(if (C.dark) Color(0xFF15161A) else Color(0xFF0E1117)).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(18.dp).clip(CircleShape).background(if (bad) C.bad else C.green), contentAlignment = Alignment.Center) {
+            Text(if (bad) "!" else "✓", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(text, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -81,28 +106,39 @@ private fun Rail(tab: Int, onTab: (Int) -> Unit) {
     val st by CoreManager.state.collectAsState()
     var now by remember { mutableStateOf(Calendar.getInstance()) }
     LaunchedEffect(Unit) { while (true) { now = Calendar.getInstance(); delay(1000L * (60 - now.get(Calendar.SECOND)).coerceAtLeast(1)) } }
-    Column(Modifier.width(88.dp).fillMaxHeight().systemBarsPadding().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Spacer(Modifier.height(56.dp))
-        val big = androidx.compose.ui.text.TextStyle(fontSize = 46.sp, fontWeight = FontWeight.Black, color = C.ink2, letterSpacing = (-1).sp, textAlign = TextAlign.Center)
+    Column(Modifier.width(84.dp).fillMaxHeight().systemBarsPadding().padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Spacer(Modifier.height(48.dp))
+        val big = androidx.compose.ui.text.TextStyle(fontFamily = Inter, fontFeatureSettings = TNUM, fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, color = C.ink, letterSpacing = (-1.5).sp, textAlign = TextAlign.Center)
         Text("%02d".format(now.get(Calendar.HOUR_OF_DAY)), style = big, modifier = Modifier.semantics { contentDescription = "现在 ${now.get(Calendar.HOUR_OF_DAY)} 点 ${now.get(Calendar.MINUTE)} 分" })
-        Box(Modifier.padding(vertical = 10.dp).width(28.dp).height(2.dp).background(C.mute))
+        Box(Modifier.padding(vertical = 8.dp).width(26.dp).height(3.dp).background(C.brand))
         Text("%02d".format(now.get(Calendar.MINUTE)), style = big)
-        Spacer(Modifier.height(26.dp))
+        Spacer(Modifier.height(22.dp))
         val (label, color) = when (st.phase) {
-            Phase.Running -> (if (st.route == "root") "ROOT" else "VPN") to C.pp
+            Phase.Running -> (if (st.route == "root") "ROOT" else "VPN") to C.ok
             Phase.Starting -> "···" to C.warn
             Phase.Error -> "ERR" to C.bad
             else -> "OFF" to C.mute
         }
-        Text(label, color = color, fontSize = 18.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(7.dp).clip(CircleShape).background(color))
+            Spacer(Modifier.width(6.dp))
+            Text(label, color = color, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+        }
         Spacer(Modifier.weight(1f))
         TABS.forEachIndexed { i, (icon, name) ->
             val on = i == tab
-            IconButton(
-                onClick = { onTab(i) },
-                modifier = Modifier.padding(vertical = 6.dp).size(56.dp),
-                colors = IconButtonDefaults.iconButtonColors(containerColor = if (on) C.pl else androidx.compose.ui.graphics.Color.Transparent, contentColor = if (on) C.ink else C.ink3),
-            ) { Icon(icon, contentDescription = name, modifier = Modifier.size(28.dp)) }
+            Row(
+                Modifier.fillMaxWidth().height(60.dp).background(if (on) C.pl else Color.Transparent)
+                    .clickable(role = Role.Tab) { onTab(i) }.semantics { selected = on; contentDescription = name },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.width(3.dp).fillMaxHeight().background(if (on) C.brand else Color.Transparent))
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(icon, null, tint = if (on) C.pp else C.ink3, modifier = Modifier.size(24.dp))
+                    Text(name, color = if (on) C.pp else C.ink3, fontSize = 10.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.padding(top = 2.dp))
+                }
+                Spacer(Modifier.width(3.dp))
+            }
         }
     }
 }

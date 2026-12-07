@@ -13,6 +13,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.FileOpen
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -63,45 +70,51 @@ fun ProfilesScreen(vm: MainViewModel, onImportFile: () -> Unit) {
     val busy by vm.busy.collectAsState()
     var adding by remember { mutableStateOf(pendingImport.value != null) }
     var del by remember { mutableStateOf<String?>(null) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
-            Title("订阅", if (st.items.isEmpty()) "添加机场给的 Clash / Mihomo 订阅链接" else "${st.items.size} 个订阅")
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = { adding = true }, enabled = !busy) { Text("添加订阅链接") }
-                OutlinedButton(onClick = onImportFile) { Text("导入文件") }
-                if (busy) CircularProgressIndicator(Modifier.padding(8.dp).height(24.dp))
+            Title("订阅", if (st.items.isEmpty()) "添加机场给的 Clash / Mihomo 订阅链接" else "${st.items.size} 个订阅 · 点「使用」切换")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Btn(if (busy) "下载中…" else "添加订阅链接", Modifier.weight(1f), Kind.Primary, Icons.Outlined.Add, enabled = !busy) { adding = true }
+                Btn("导入文件", icon = Icons.Outlined.FileOpen) { onImportFile() }
+            }
+        }
+        if (st.items.isEmpty()) item {
+            Panel("怎么添加", Icons.Outlined.Cloud) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("在机场后台复制「Clash / Mihomo / Clash Meta」订阅链接", "点上面的「添加订阅链接」粘贴，名称可以不填", "回到首页点「连接」，第一次会请求建立 VPN").forEachIndexed { i, t ->
+                        Row {
+                            Text("%02d".format(i + 1), color = C.pp, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(end = 10.dp))
+                            Text(t, color = C.ink2, fontSize = 14.sp)
+                        }
+                    }
+                }
             }
         }
         items(st.items, key = { it.id }) { p ->
             val cur = st.current == p.id
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(if (cur) C.pl else C.panel).padding(16.dp)) {
-                Row {
-                    Column(Modifier.weight(1f)) {
-                        Text(p.name, color = C.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text((if (p.url != null) (android.net.Uri.parse(p.url).host ?: "") else "本地文件") + " · 更新于 " + ago(p.updated), color = C.ink3, fontSize = 13.sp)
-                        p.lastError?.let { Text("上次更新失败：$it", color = C.bad, fontSize = 12.sp, maxLines = 2) }
-                    }
-                    if (cur) Text("使用中", color = C.pp, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                }
-                p.usage?.takeIf { it.total > 0 }?.let { u ->
-                    val used = u.upload + u.download
-                    val pct = (used.toFloat() / u.total).coerceIn(0f, 1f)
-                    Spacer(Modifier.height(12.dp))
-                    LinearProgressIndicator(progress = { pct }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)), color = if (pct > 0.9f) C.bad else if (pct > 0.75f) C.warn else C.pp, trackColor = C.tile, drawStopIndicator = {})
-                    Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                        Text("${fmtBytes(used)} / ${fmtBytes(u.total)}", color = C.ink2, fontSize = 13.sp, modifier = Modifier.weight(1f))
+            Panel(p.name, Icons.Outlined.Cloud, action = { if (cur) Tag("使用中", color = Color.White, fill = C.brand) }) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                    KV("来自", if (p.url != null) (android.net.Uri.parse(p.url).host ?: "") else "本地文件")
+                    KV("更新时间", if (p.updated > 0) SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.CHINA).format(Date(p.updated * 1000)) + "（${ago(p.updated)}）" else "从未")
+                    p.usage?.takeIf { it.total > 0 }?.let { u ->
+                        val used = u.upload + u.download
+                        val pct = (used.toFloat() / u.total).coerceIn(0f, 1f)
+                        val col = if (pct > 0.9f) C.bad else if (pct > 0.75f) C.warn else C.brand
+                        KV("已用 / 总量", "${fmtBytes(used)} / ${fmtBytes(u.total)}（${"%.0f".format(pct * 100)}%）", if (pct > 0.9f) C.bad else C.ink)
+                        Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(6.dp).background(C.tile)) { Box(Modifier.fillMaxWidth(pct).height(6.dp).background(col)) }
                         if (u.expire > 0) {
                             val days = (u.expire - System.currentTimeMillis() / 1000) / 86400
-                            Text(if (days < 0) "已到期" else "${SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(Date(u.expire * 1000))} 到期", color = if (days < 7) C.warn else C.ink3, fontSize = 13.sp)
+                            KV("到期时间", SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(Date(u.expire * 1000)) + if (days < 0) "（已到期）" else "（$days 天后）", if (days < 7) C.warn else C.ink)
                         }
                     }
+                    p.lastError?.let { Text("上次更新失败：$it", color = C.bad, fontSize = 12.sp, maxLines = 3, modifier = Modifier.padding(top = 4.dp)) }
                 }
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!cur) FilledTonalButton(onClick = { vm.useProfile(p.id) }) { Text("使用") }
-                    if (p.url != null) OutlinedButton(onClick = { vm.updateProfile(p.id) }, enabled = !busy) { Text("更新") }
-                    Box(Modifier.weight(1f))
-                    TextButton(onClick = { del = p.id }) { Text("删除", color = C.bad) }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(C.rule2))
+                Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!cur) Btn("使用", kind = Kind.Primary, height = 38.dp) { vm.useProfile(p.id) }
+                    if (p.url != null) Btn("更新", icon = Icons.Outlined.Refresh, enabled = !busy, height = 38.dp) { vm.updateProfile(p.id) }
+                    Spacer(Modifier.weight(1f))
+                    Btn("删除", kind = Kind.Ghost, height = 38.dp) { del = p.id }
                 }
             }
         }
@@ -112,25 +125,25 @@ fun ProfilesScreen(vm: MainViewModel, onImportFile: () -> Unit) {
         var name by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { adding = false; pendingImport.value = null },
-            title = { Text("添加订阅") },
+            title = { Text("添加订阅", fontWeight = FontWeight.ExtraBold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(url, { url = it }, label = { Text("订阅链接") }, singleLine = true, placeholder = { Text("https://…") })
                     OutlinedTextField(name, { name = it }, label = { Text("名称（可不填）") }, singleLine = true)
                 }
             },
-            confirmButton = { Button(onClick = { vm.addProfile(url, name); adding = false; pendingImport.value = null }, enabled = url.startsWith("http")) { Text("下载并添加") } },
-            dismissButton = { TextButton(onClick = { adding = false; pendingImport.value = null }) { Text("取消") } },
+            confirmButton = { Btn("下载并添加", kind = Kind.Primary, enabled = url.trim().startsWith("http")) { vm.addProfile(url, name); adding = false; pendingImport.value = null } },
+            dismissButton = { Btn("取消") { adding = false; pendingImport.value = null } },
         )
     }
     del?.let { id ->
         val p = st.items.find { it.id == id }
         AlertDialog(
             onDismissRequest = { del = null },
-            title = { Text("删除「${p?.name}」？") },
+            title = { Text("删除「${p?.name}」？", fontWeight = FontWeight.ExtraBold) },
             text = { Text("订阅文件会一起删掉。") },
-            confirmButton = { Button(onClick = { vm.deleteProfile(id); del = null }) { Text("删除") } },
-            dismissButton = { TextButton(onClick = { del = null }) { Text("取消") } },
+            confirmButton = { Btn("删除", kind = Kind.Danger) { vm.deleteProfile(id); del = null } },
+            dismissButton = { Btn("取消") { del = null } },
         )
     }
 }
